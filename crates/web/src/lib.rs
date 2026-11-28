@@ -39,7 +39,13 @@ mod browser {
 
 	fn on_exiting_callback() {
 		if let Some(window) = web_sys::window() {
+			// window can only be closed if we were the script that tab was opened with
 			let _ = window.close();
+
+			// so go back one page if closing the tab failed
+			if let Ok(history) = window.history() {
+				let _ = history.back();
+			}
 		}
 	}
 }
