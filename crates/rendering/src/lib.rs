@@ -11,6 +11,7 @@ mod resource;
 mod shader;
 mod transform;
 mod uniform_buffer;
+mod uniform_pack;
 mod vertex;
 
 pub use camera::{Camera, Projection};
@@ -22,12 +23,17 @@ pub use mesh::Mesh;
 pub use model::{ModelBounds, load_centered_obj_model, load_obj_model};
 pub use renderer::{CreateRendererError, CreateRendererResult, Renderer};
 pub use resource::{BindGroupResource, Handle};
-pub use shader::Shader;
+pub use shader::{
+	ReflectedUniform, ReflectedUniformField, ReflectedVertexAttribute, ReflectedVertexInput,
+	ResolvedVertexLayout, ResolvedVertexLayouts, Shader, ShaderBuilder, ShaderReflection,
+	ShaderReflectionError, ShaderValidationError, UniformFieldType, VertexLayoutInfo,
+};
 
 // re-exports
 pub use sphynx_wesl_include;
 pub use transform::Transform;
 pub use uniform_buffer::{UniformBuffer, UniformBufferResource};
+pub use uniform_pack::{UniformPackError, UniformValue};
 pub use vertex::{PCN_Vertex, Vertex};
 
 pub type ShaderHandle = Handle<Shader>;

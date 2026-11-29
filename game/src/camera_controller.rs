@@ -7,7 +7,7 @@ use sphynx_rendering::Camera;
 use std::f32::consts::FRAC_PI_2;
 const SAFE_FRAC_PI_2: f32 = FRAC_PI_2 - f32::EPSILON;
 
-/// Debug free-fly camera controller
+/// debug free-fly camera controller
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct CameraController {
 	speed: f32,

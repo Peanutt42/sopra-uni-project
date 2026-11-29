@@ -1,10 +1,7 @@
 use crate::{
 	BoardState, Config, GamePhase, Orientation, Screen,
 	board_layout::{BoardLayout, BoardSide},
-	rendering::{
-		LightUniform,
-		ship_render::{cells_center, ship_transform, transform_for},
-	},
+	rendering::ship_render::{cells_center, ship_transform, transform_for},
 	screens::StartScreen,
 };
 use cgmath::{Deg, Point3};
@@ -153,13 +150,16 @@ impl GameScreen {
 		renderer.submit_draw(
 			DrawCommand::new(scene.default_shader, game.assets.ship_mesh)
 				.with_instances(scene.ship_instances)
-				.with_bind_group(0, scene.camera_bind_group)
-				.with_bind_group(1, scene.light_bind_group),
+				.with_named_bind_group("camera", scene.camera_bind_group)
+				.with_named_bind_group("light", scene.light_bind_group),
 		);
 
-		renderer.gpu_context_mut().set_uniform_data(
+		renderer.gpu_context_mut().set_uniform_fields(
 			scene.light_uniform,
-			bytemuck::bytes_of(&LightUniform::new([0.0, 20.0, 0.0], [0.05, 0.38, 0.5])),
+			&[
+				("position", [0.0, 20.0, 0.0].into()),
+				("color", [0.05, 0.38, 0.5].into()),
+			],
 		);
 	}
 

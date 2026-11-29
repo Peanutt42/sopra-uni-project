@@ -1,70 +1,47 @@
-use crate::instance_data::InstanceData;
-use crate::shader::create_pipeline;
-use crate::vertex::Vertex;
+use crate::GpuContext;
+use crate::shader::{
+	BindingSource, ReflectedShaderSource, ShaderReflection, ShaderReflectionError,
+	VertexLayoutInfo, create_pipeline, resolve_bindings,
+};
 use notify_debouncer_full::{
 	DebounceEventResult, Debouncer, RecommendedCache,
 	notify::{self, RecommendedWatcher},
 };
 use sphynx_logging::{error, info};
 use sphynx_wesl_include as _;
-use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{Ref, RefCell};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
-use wgpu::{
-	BindGroupLayout, Device, RenderPass, RenderPipeline, ShaderSource, TextureFormat,
-	VertexBufferLayout,
-};
+use wgpu::{BindGroupLayout, Device, RenderPass, RenderPipeline, TextureFormat};
 
-// TODO: refactor shader creation
-#[macro_export]
-macro_rules! include_shader {
-	($shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
-		$crate::Shader::from_wesl::<$crate::PCN_Vertex>(
-			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-				.join($shader_root_dir)
-				.to_string_lossy(),
-			$shader_module_name,
-			None,
-			$bindings,
-			$device,
-			$swapchain_format,
-		)
-	}};
+/// WESL module loaded from disk at runtime. enables hot-reload in debug builds
+pub struct ShaderSourceDesc {
+	dir: String,
+	module: String,
+}
+impl ShaderSourceDesc {
+	pub fn new(dir: String, module: String) -> Self {
+		Self { dir, module }
+	}
 }
 
-/// includes a wesl shader module from the specified shader package (also supports hot-reloading)
+/// creates a [`ShaderBuilder`] from a WESL module
+///
+/// in hot-reload builds this watches the module on disk, in normal builds the WESL is compiled
+/// and embedded at compile time
 #[macro_export]
-macro_rules! include_instanced_shader {
-	($shader_root_dir:literal, $shader_module_name:literal, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
-		$crate::Shader::from_wesl_instanced::<$crate::PCN_Vertex, $crate::Model_InstanceData>(
-			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+macro_rules! wesl_builder {
+	($shader_root_dir:expr, $shader_module_name:expr) => {{
+		$crate::ShaderBuilder::new(
+			::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
 				.join($shader_root_dir)
-				.to_string_lossy(),
+				.to_string_lossy()
+				.into_owned(),
 			$shader_module_name,
-			$bindings,
-			$device,
-			$swapchain_format,
 		)
-	}};
-}
-
-/// same as [include_shader] but for custom Vertex and Instance datatypes (also supports
-/// hot-reloading)
-#[macro_export]
-macro_rules! include_custom_instanced_shader {
-	($vertex:expr, $instance:expr, $shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
-		$crate::Shader::from_wesl_instanced::<$vertex, $instance>(
-			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-				.join($shader_root_dir)
-				.to_string_lossy(),
-			$shader_module_name,
-			$bindings,
-			$device,
-			$swapchain_format,
-		)
+		.label($shader_module_name)
 	}};
 }
 
@@ -73,92 +50,74 @@ pub struct Shader {
 	shader_dir: PathBuf,
 	module: String,
 	package_dirs: HashSet<PathBuf>,
-	vertex_layout: VertexBufferLayout<'static>,
-	instance_layout: Option<VertexBufferLayout<'static>>,
+	vertex_layout: VertexLayoutInfo,
+	instance_layout: Option<VertexLayoutInfo>,
 	bindings: Vec<Option<BindGroupLayout>>,
 	label: Option<String>,
 	swapchain_texture_view_format: TextureFormat,
 	device: Device,
 	render_pipeline: RefCell<RenderPipeline>,
+	reflection: RefCell<ShaderReflection>,
 	hot_reload_receiver: mpsc::Receiver<DebounceEventResult>,
 	/// RefCell so that if the shader imports a new package, the file watcher can watch that too
 	hot_reload_file_watcher: RefCell<Debouncer<RecommendedWatcher, RecommendedCache>>,
 }
 impl Shader {
-	pub fn from_wesl<V: Vertex>(
+	/// creates a hot-reload shader from already-compiled parts. used by [`ShaderBuilder`]
+	#[allow(clippy::too_many_arguments)]
+	pub(crate) fn from_wesl_parts(
 		shader_root_dir: &str,
-		shader_module_name: &str,
-		instance_layout: Option<VertexBufferLayout<'static>>,
-		bindings: &[Option<&BindGroupLayout>],
+		module: &str,
+		package_dirs: Vec<PathBuf>,
+		source: ReflectedShaderSource<'_>,
+		vertex_layout: VertexLayoutInfo,
+		instance_layout: Option<VertexLayoutInfo>,
+		bindings: Vec<Option<BindGroupLayout>>,
+		label: Option<String>,
 		device: &Device,
 		swapchain_texture_view_format: TextureFormat,
-	) -> Self {
-		assert!(
-			swapchain_texture_view_format.is_srgb(),
-			"the texture view of the swapchain texture should always be srgb, we dont apply gamma correction ourselves"
-		);
-
-		let shader_dir = Path::new(shader_root_dir);
-		let compiled =
-			sphynx_wesl::compile_module(shader_dir, shader_module_name).unwrap_or_else(|e| {
-				panic!(
-					"failed to compile WESL shader `{shader_module_name}` from `{shader_root_dir}`: {e}"
-				)
-			});
-
-		let label = Some(shader_module_name);
+	) -> Result<Self, ShaderReflectionError> {
+		let label_str = label.as_deref().or(Some(module));
+		let binding_refs = bindings
+			.iter()
+			.map(|binding| binding.as_ref())
+			.collect::<Vec<_>>();
 		let pipeline = create_pipeline(
-			ShaderSource::Wgsl(Cow::Borrowed(&compiled.wgsl_code)),
-			V::desc(),
+			&source,
+			vertex_layout.clone(),
 			instance_layout.clone(),
-			label,
-			bindings,
+			label_str,
+			&binding_refs,
 			device,
 			swapchain_texture_view_format,
-		);
+		)?;
+		let reflection = source.into_reflection();
 
 		let (tx, rx) = mpsc::channel::<DebounceEventResult>();
 		let mut watcher =
 			notify_debouncer_full::new_debouncer(Duration::from_millis(100), None, tx)
 				.expect("failed to create a shader hotreload file watcher");
-		for package_dir in compiled.package_dirs.iter() {
+		for package_dir in &package_dirs {
 			watcher
 				.watch(package_dir, notify::RecursiveMode::Recursive)
 				.expect("failed to watch files for shader hotreloading");
 		}
 
-		Self {
-			shader_dir: shader_dir.to_path_buf(),
-			module: shader_module_name.to_string(),
-			vertex_layout: V::desc(),
+		Ok(Self {
+			shader_dir: std::path::Path::new(shader_root_dir).to_path_buf(),
+			module: module.to_string(),
+			vertex_layout,
 			instance_layout,
-			package_dirs: HashSet::from_iter(compiled.package_dirs),
-			label: label.map(str::to_string),
-			bindings: bindings.iter().map(|binding| binding.cloned()).collect(),
+			package_dirs: package_dirs.into_iter().collect(),
+			label,
+			bindings,
 			swapchain_texture_view_format,
 			device: device.clone(),
 			render_pipeline: RefCell::new(pipeline),
+			reflection: RefCell::new(reflection),
 			hot_reload_receiver: rx,
 			hot_reload_file_watcher: RefCell::new(watcher),
-		}
-	}
-
-	/// same as [Self::from_str] but with instanced with [InstanceData]
-	pub fn from_wesl_instanced<V: Vertex, I: InstanceData>(
-		shader_root_dir: &str,
-		shader_module_name: &str,
-		bindings: &[Option<&BindGroupLayout>],
-		device: &Device,
-		swapchain_texture_view_format: TextureFormat,
-	) -> Self {
-		Self::from_wesl::<V>(
-			shader_root_dir,
-			shader_module_name,
-			Some(I::desc()),
-			bindings,
-			device,
-			swapchain_texture_view_format,
-		)
+		})
 	}
 
 	/// binds the shader to the renderpass
@@ -169,9 +128,26 @@ impl Shader {
 		renderpass.set_pipeline(&self.render_pipeline.borrow().clone());
 	}
 
+	pub fn label(&self) -> Option<&str> {
+		self.label.as_deref()
+	}
+
+	/// reflected vertex inputs and uniform layouts from the current shader source
+	pub fn reflection(&self) -> Ref<'_, ShaderReflection> {
+		self.reflection.borrow()
+	}
+
+	/// bind group layouts the pipeline was created with
+	pub fn bind_group_layouts(&self) -> &[Option<BindGroupLayout>] {
+		&self.bindings
+	}
+
 	/// checks if the file watcher sent any file events and recompiles if any referenced files by
 	/// this shader have changed
 	fn try_recompile_shader_pipeline(&self) {
+		if self.shader_dir.as_os_str().is_empty() {
+			return;
+		}
 		loop {
 			match self.hot_reload_receiver.try_recv() {
 				Ok(events) => match events {
@@ -213,29 +189,50 @@ impl Shader {
 
 		match sphynx_wesl::compile_module(&self.shader_dir, &self.module) {
 			Ok(compiled) => {
-				for package_dir in compiled.package_dirs {
-					if !self.package_dirs.contains(&package_dir) {
+				let sphynx_wesl::CompiledShader {
+					wgsl_code,
+					package_dirs,
+					..
+				} = compiled;
+				for package_dir in &package_dirs {
+					if !self.package_dirs.contains(package_dir) {
 						self.hot_reload_file_watcher
 							.borrow_mut()
-							.watch(&package_dir, notify::RecursiveMode::Recursive)
+							.watch(package_dir, notify::RecursiveMode::Recursive)
 							.expect("failed to watch new referenced dir");
 					}
 				}
 
 				let bindings = self.bindings.iter().map(|b| b.as_ref()).collect::<Vec<_>>();
+				let reload =
+					(|| -> Result<(RenderPipeline, ShaderReflection), ShaderReflectionError> {
+						let source = ReflectedShaderSource::from_wgsl(wgsl_code)?;
+						let pipeline = create_pipeline(
+							&source,
+							self.vertex_layout.clone(),
+							self.instance_layout.clone(),
+							self.label.as_deref(),
+							&bindings,
+							&self.device,
+							self.swapchain_texture_view_format,
+						)?;
+						Ok((pipeline, source.into_reflection()))
+					})();
 
-				let pipeline = create_pipeline(
-					ShaderSource::Wgsl(Cow::Borrowed(&compiled.wgsl_code)),
-					self.vertex_layout.clone(),
-					self.instance_layout.clone(),
-					self.label.as_deref(),
-					&bindings,
-					&self.device,
-					self.swapchain_texture_view_format,
-				);
-
-				info!(Rendering, "hot-reloaded shader `{}`", self.module);
-				*self.render_pipeline.borrow_mut() = pipeline;
+				match reload {
+					Ok((pipeline, reflection)) => {
+						info!(Rendering, "hot-reloaded shader `{}`", self.module);
+						*self.render_pipeline.borrow_mut() = pipeline;
+						*self.reflection.borrow_mut() = reflection;
+					}
+					Err(error) => {
+						error!(
+							Rendering,
+							"failed to hot-reload shader `{}`, keeping the previous version: {error}",
+							self.module
+						);
+					}
+				}
 			}
 			Err(e) => {
 				error!(
@@ -246,4 +243,38 @@ impl Shader {
 			}
 		}
 	}
+}
+
+pub fn build_shader(
+	source: ShaderSourceDesc,
+	label: Option<String>,
+	vertex_layout: VertexLayoutInfo,
+	instance_layout: Option<VertexLayoutInfo>,
+	bindings: Vec<(String, BindingSource)>,
+	gpu_context: &GpuContext,
+) -> Result<Shader, ShaderReflectionError> {
+	let dir = &source.dir;
+	let module = &source.module;
+	let compiled = sphynx_wesl::compile_module(std::path::Path::new(dir), module)
+		.map_err(ShaderReflectionError::Parse)?;
+	let sphynx_wesl::CompiledShader {
+		wgsl_code,
+		package_dirs,
+		..
+	} = compiled;
+	let source = ReflectedShaderSource::from_wgsl(wgsl_code)?;
+	let resolved_bindings = resolve_bindings(source.reflection(), &bindings, gpu_context)?;
+
+	Shader::from_wesl_parts(
+		dir,
+		module,
+		package_dirs,
+		source,
+		vertex_layout,
+		instance_layout,
+		resolved_bindings,
+		label,
+		gpu_context.device(),
+		gpu_context.target_format(),
+	)
 }

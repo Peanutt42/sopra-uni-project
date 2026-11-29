@@ -31,7 +31,7 @@ impl ShipType {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Ship {
 	owner: Player,
-	/// `type` is a keyword, hence `ship_type`.
+	/// `type` is a keyword -> `ship_type`
 	#[serde(alias = "type_")]
 	ship_type: ShipType,
 	start_cell: Position,

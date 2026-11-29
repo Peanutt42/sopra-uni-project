@@ -18,7 +18,7 @@ struct Health {
 }
 
 /// simulates a component that gained a field after the snapshot was taken:
-/// the new field needs `#[serde(default)]` to tolerate old snapshots.
+/// the new field needs `#[serde(default)]` to tolerate old snapshots
 #[hecs_component]
 #[derive(PartialEq)]
 struct RegeneratingHealth {

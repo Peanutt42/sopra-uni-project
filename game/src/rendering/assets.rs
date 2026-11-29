@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
 use sphynx_rendering::{
 	BindGroupHandle, Camera, GpuContext, InstanceBuffer, InstanceBufferHandle, MeshHandle,
-	ModelBounds, ShaderHandle, ShaderStages, Transform, UniformBufferHandle,
-	include_instanced_shader, load_centered_obj_model,
+	Model_InstanceData, ModelBounds, PCN_Vertex, ShaderHandle, Transform, UniformBufferHandle,
+	load_centered_obj_model, sphynx_wesl_include::include_wesl, wesl_builder,
 };
 
-use crate::rendering::{CameraUniform, LightUniform, Water};
+use crate::rendering::Water;
+
+const DEFAULT_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "default");
 
 /// all gpu assets created by the game at the start, ressources are owned by the engine
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
@@ -23,27 +25,37 @@ pub struct Assets {
 
 impl Assets {
 	pub fn new(gpu_context: &mut GpuContext) -> Self {
-		let (camera_uniform, camera_layout, camera_bind_group) = gpu_context
-			.register_uniform_buffer(
-				bytemuck::bytes_of(&CameraUniform::from_camera(&Camera::default(), 1.0)),
-				ShaderStages::VERTEX_FRAGMENT,
-				Some("CameraUniformBuffer"),
-			);
+		let (camera_uniform, camera_bind_group) = gpu_context.register_uniform_pack(
+			DEFAULT_SHADER_SOURCE,
+			"camera",
+			Some("CameraUniformBuffer"),
+		);
+		let camera = Camera::default();
+		gpu_context.set_uniform_fields(
+			camera_uniform,
+			&[
+				("proj_view", camera.get_projection_view_matrix(1.0).into()),
+				("position", camera.position.into()),
+			],
+		);
 
-		let (light_uniform, light_layout, light_bind_group) = gpu_context.register_uniform_buffer(
-			bytemuck::bytes_of(&LightUniform::new([0.0; 3], [0.0; 3])),
-			ShaderStages::FRAGMENT,
+		let (light_uniform, light_bind_group) = gpu_context.register_uniform_pack(
+			DEFAULT_SHADER_SOURCE,
+			"light",
 			Some("LightUniformBuffer"),
 		);
-
-		let default_shader = include_instanced_shader!(
-			"../assets/shaders",
-			"default",
-			&[Some(&camera_layout), Some(&light_layout)],
-			gpu_context.device(),
-			gpu_context.target_format()
+		gpu_context.set_uniform_fields(
+			light_uniform,
+			&[("position", [0.0; 3].into()), ("color", [0.0; 3].into())],
 		);
-		let default_shader = gpu_context.register_shader(default_shader);
+
+		let default_shader = gpu_context.create_shader(
+			wesl_builder!("../assets/shaders", "default")
+				.vertex::<PCN_Vertex>()
+				.instance::<Model_InstanceData>()
+				.uniform("camera", camera_uniform)
+				.uniform("light", light_uniform),
+		);
 
 		let (ship, ship_bounds) = load_centered_obj_model(
 			include_bytes!("../../../assets/models/demo_ship/demo_ship.obj") as &[u8],

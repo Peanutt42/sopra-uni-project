@@ -2,9 +2,9 @@ use sphynx_input::Input;
 use sphynx_rendering::{GpuContext, Renderer};
 
 /// vtable of function pointers for interacting with the game library without linking to the games
-/// functions directly in order to support hot-reloading the game library.
+/// functions directly in order to support hot-reloading the game library
 pub struct GameApi<Game, SerializedGame> {
-	/// `gpu` is mutable so the game can create/register its own GPU resources.
+	/// `gpu` is mutable so the game can create/register its own gpu resources
 	pub create: fn(gpu_context: &mut GpuContext) -> *mut Game,
 	pub destroy: unsafe fn(game: *mut Game),
 	/// returns whether the game engine should continue running or shutdown
@@ -20,7 +20,7 @@ pub struct GameApi<Game, SerializedGame> {
 }
 
 /// checks if the game library has been updated and hot-reloads by serializing a snapshot of the
-/// game state, load the new library and deserializing from the snapshot.
+/// game state, load the new library and deserializing from the snapshot
 #[cfg(feature = "hot-reload")]
 pub fn try_reload_game<Game, SerializedGame>(
 	observer: &hot_lib_reloader::LibReloadObserver,
@@ -51,7 +51,7 @@ pub fn try_reload_game<Game, SerializedGame>(
 	});
 
 	let (reload_lib_duration, _) = time(|| {
-		// allow the reload to proceed and wait for the new library.
+		// allow the reload to proceed and wait for the new library
 		drop(blocker);
 		observer.wait_for_reload();
 	});

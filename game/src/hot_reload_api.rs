@@ -120,8 +120,8 @@ pub fn sphynx_engine_game_deserialize(
 		world,
 		spawn_counter: serialized_game.spawn_counter,
 		screen,
-		// The mesh lives in the engine registry, so the handle survives the
-		// game library being unloaded and reloaded.
+		// the mesh lives in the engine registry, so the handle survives the
+		// game library being unloaded and reloaded
 		assets: serialized_game.assets,
 	};
 

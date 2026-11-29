@@ -100,10 +100,10 @@ impl Renderer {
 			None => Instance::default(),
 		};
 
-		// On the WebGPU backend the surface is not needed to request an adapter.
-		// Delaying its creation avoids creating a WebGPU canvas context until the
+		// on the WebGPU backend the surface is not needed to request an adapter.
+		// delaying its creation avoids creating a WebGPU canvas context until the
 		// device has been acquired, which keeps the WebGL fallback possible if the
-		// adapter/device request fails.
+		// adapter/device request fails
 		let pending_surface = match backends {
 			#[cfg(target_arch = "wasm32")]
 			Some(Backends::BROWSER_WEBGPU) => None,
@@ -149,7 +149,7 @@ impl Renderer {
 		swapchain_config.format = swapchain_capabilities.formats[0];
 		let swapchain_texture_view_format = swapchain_config.format.add_srgb_suffix();
 		swapchain_config.view_formats = vec![swapchain_texture_view_format];
-		// WebGL2 only supports vsync-controlled presentation.
+		// WebGL2 only supports vsync-controlled presentation
 		#[cfg(target_arch = "wasm32")]
 		{
 			let _ = vsync;
@@ -230,9 +230,9 @@ impl Renderer {
 		self.reconfigure(new_size);
 	}
 
-	/// (Re)configures the swapchain and recreates the size-dependent
-	/// attachments for `new_size`. Safe to call whenever the surface may have
-	/// been invalidated (resizes, tiling window managers, fullscreening, ...).
+	/// (re)configures the swapchain and recreates the size-dependent
+	/// attachments for `new_size`. safe to call whenever the surface may have
+	/// been invalidated (resizes, tiling window managers, fullscreening, ...)
 	fn reconfigure(&mut self, new_size: PhysicalSize<u32>) {
 		self.swapchain_config.width = new_size.width.max(1);
 		self.swapchain_config.height = new_size.height.max(1);
@@ -302,14 +302,14 @@ impl Renderer {
 			});
 
 			for command in &self.draw_queue {
-				for (group, bind_group) in command.bind_groups.iter().enumerate() {
-					if let Some(handle) = bind_group {
-						rpass.set_bind_group(
-							group as u32,
-							&self.gpu_context.bind_group(*handle).bind_group,
-							&[],
-						);
-					}
+				for (group_index, bind_group_handle) in
+					command.resolve_named_bind_groups(&self.gpu_context)
+				{
+					rpass.set_bind_group(
+						group_index as u32,
+						&self.gpu_context.bind_group(bind_group_handle).bind_group,
+						&[],
+					);
 				}
 
 				self.gpu_context.shader(command.shader).bind(&mut rpass);

@@ -1,9 +1,10 @@
 use crate::{
-	BindGroupHandle, Mesh, Shader, UniformBufferHandle,
+	BindGroupHandle, Mesh, Shader, ShaderBuilder, ShaderReflection, UniformBufferHandle,
 	instance_buffer::InstanceBuffer,
 	instance_data::Model_InstanceData,
 	resource::{BindGroupResource, Handle, ResourceRegistry},
 	uniform_buffer::UniformBufferResource,
+	uniform_pack::{UniformPackError, UniformValue},
 };
 pub use wgpu::ShaderStages;
 use wgpu::{BindGroup, BindGroupLayout, Device, Queue, TextureFormat};
@@ -41,7 +42,7 @@ impl GpuContext {
 		&self.queue
 	}
 
-	/// format the game should render to (always an sRGB view format).
+	/// format the game should render to (always an sRGB view format)
 	pub fn target_format(&self) -> TextureFormat {
 		self.target_format
 	}
@@ -51,7 +52,54 @@ impl GpuContext {
 	}
 
 	pub fn register_shader(&mut self, shader: Shader) -> Handle<Shader> {
+		self.validate_shader_uniform_sizes(&shader);
 		self.resources.insert_shader(shader)
+	}
+
+	/// builds and registers a shader from a [`ShaderBuilder`]
+	pub fn create_shader(&mut self, builder: ShaderBuilder) -> Handle<Shader> {
+		let shader = builder.build(self);
+		self.register_shader(shader)
+	}
+
+	/// fallible version of [`Self::create_shader`]
+	pub fn try_create_shader(
+		&mut self,
+		builder: ShaderBuilder,
+	) -> Result<Handle<Shader>, crate::ShaderReflectionError> {
+		let shader = builder.try_build(self)?;
+		Ok(self.register_shader(shader))
+	}
+
+	/// checks reflected uniform sizes against the buffers registered for the shader's bind groups
+	fn validate_shader_uniform_sizes(&self, shader: &Shader) {
+		let reflection = shader.reflection();
+		let layouts = shader.bind_group_layouts();
+
+		for uniform in &reflection.uniforms {
+			let Some(layout) = layouts
+				.get(uniform.group as usize)
+				.and_then(|layout| layout.as_ref())
+			else {
+				continue;
+			};
+			let Some(buffer_size) = self
+				.resources
+				.uniform_buffers()
+				.find(|buffer| buffer.layout() == layout)
+				.map(|buffer| buffer.size())
+			else {
+				continue;
+			};
+
+			assert!(
+				buffer_size >= uniform.size,
+				"shader uniform `{}` expects at least {} bytes, but its registered buffer has {} bytes",
+				uniform.name,
+				uniform.size,
+				buffer_size
+			);
+		}
 	}
 
 	pub fn shader(&self, handle: Handle<Shader>) -> &Shader {
@@ -149,7 +197,7 @@ impl GpuContext {
 		self.resources.remove_instance_buffer(handle)
 	}
 
-	/// update the CPU-side instance data and uploads it to the GPU buffer
+	/// update the CPU-side instance data and uploads it to the gpu buffer
 	pub fn set_instance_data(
 		&mut self,
 		handle: Handle<InstanceBuffer<Model_InstanceData>>,
@@ -164,8 +212,8 @@ impl GpuContext {
 		buffer.update(queue, device);
 	}
 
-	/// registers a uniform buffer from plain bytes. The buffer lives in the
-	/// engine registry, so the game only needs to keep the returned handle.
+	/// registers a uniform buffer from plain bytes. the buffer lives in the
+	/// engine registry, so the game only needs to keep the returned handle
 	pub fn register_uniform_buffer(
 		&mut self,
 		data: &[u8],
@@ -178,6 +226,74 @@ impl GpuContext {
 		let uniform_buffer_handle = self.resources.insert_uniform_buffer(buffer);
 		let bind_group_handle = self.register_bind_group(bind_group, layout.clone());
 		(uniform_buffer_handle, layout, bind_group_handle)
+	}
+
+	/// registers a uniform buffer from a reflected WGSL uniform
+	///
+	/// the returned buffer is zero-initialized and can be updated by field name with
+	/// [Self::set_uniform_fields]. its bind group layout uses the size and shader stages
+	/// reflected from the shader source
+	pub fn register_uniform_pack(
+		&mut self,
+		source: &str,
+		uniform_name: &str,
+		label: Option<&str>,
+	) -> (UniformBufferHandle, BindGroupHandle) {
+		self.try_register_uniform_pack(source, uniform_name, label)
+			.unwrap_or_else(|error| panic!("failed to register uniform `{uniform_name}`: {error}"))
+	}
+
+	/// fallible version of [Self::register_uniform_pack]
+	pub fn try_register_uniform_pack(
+		&mut self,
+		source: &str,
+		uniform_name: &str,
+		label: Option<&str>,
+	) -> Result<(UniformBufferHandle, BindGroupHandle), UniformPackError> {
+		let reflection = ShaderReflection::from_wgsl(source)?;
+		let uniform =
+			reflection
+				.uniform(uniform_name)
+				.ok_or_else(|| UniformPackError::MissingUniform {
+					name: uniform_name.to_string(),
+				})?;
+		if uniform.binding != 0 {
+			return Err(UniformPackError::UnsupportedBinding {
+				name: uniform.name.clone(),
+				binding: uniform.binding,
+			});
+		}
+
+		let buffer = UniformBufferResource::new_pack(uniform, label, &self.device);
+		let bind_group = buffer.bind_group().clone();
+		let layout = buffer.layout().clone();
+		let uniform_handle = self.resources.insert_uniform_buffer(buffer);
+		let bind_group_handle = self.register_bind_group(bind_group, layout);
+		Ok((uniform_handle, bind_group_handle))
+	}
+
+	/// writes typed uniform values into reflected fields and uploads the buffer once
+	pub fn set_uniform_fields(
+		&mut self,
+		handle: UniformBufferHandle,
+		fields: &[(&str, UniformValue)],
+	) {
+		self.try_set_uniform_fields(handle, fields)
+			.unwrap_or_else(|error| panic!("failed to pack uniform fields: {error}"));
+	}
+
+	/// fallible version of [Self::set_uniform_fields]
+	pub fn try_set_uniform_fields(
+		&mut self,
+		handle: UniformBufferHandle,
+		fields: &[(&str, UniformValue)],
+	) -> Result<(), UniformPackError> {
+		let buffer = self.resources.uniform_buffer_mut(handle).expect(
+			"invalid uniform buffer handle: resource was removed or belongs to another registry",
+		);
+		buffer.set_fields(fields)?;
+		buffer.upload(&self.queue);
+		Ok(())
 	}
 
 	pub fn uniform_layout(&self, handle: UniformBufferHandle) -> &BindGroupLayout {
@@ -199,7 +315,7 @@ impl GpuContext {
 	}
 
 	/// updates the uniform buffer contents. `data` must have the same size as
-	/// the data passed to [Self::register_uniform_buffer].
+	/// the data passed to [Self::register_uniform_buffer]
 	pub fn set_uniform_data(&mut self, handle: UniformBufferHandle, data: &[u8]) {
 		self.resources
 			.uniform_buffer(handle)

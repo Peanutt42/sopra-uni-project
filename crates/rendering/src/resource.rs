@@ -10,7 +10,7 @@ use std::{
 };
 use wgpu::{BindGroup, BindGroupLayout};
 
-/// stable, copyable reference to an engine-owned GPU resource
+/// stable, copyable reference to an engine-owned gpu resource
 ///
 /// handles remain valid across game hot-reloads as the resources lifetime is bound to the
 /// renderer's registry, not in the game crate
@@ -137,13 +137,13 @@ impl<T> ResourceTable<T> {
 	}
 }
 
-/// a bind group owned by the engine, stored in the resource registry.
+/// a bind group owned by the engine, stored in the resource registry
 pub struct BindGroupResource {
 	pub bind_group: BindGroup,
 	pub layout: BindGroupLayout,
 }
 
-/// collection of GPU resources owned by the engine and addressable by stable handles
+/// collection of gpu resources owned by the engine and addressable by stable handles
 #[derive(Default)]
 pub struct ResourceRegistry {
 	shaders: ResourceTable<Shader>,
@@ -252,5 +252,19 @@ impl ResourceRegistry {
 		handle: Handle<UniformBufferResource>,
 	) -> Option<&UniformBufferResource> {
 		self.uniform_buffers.get(handle)
+	}
+
+	pub fn uniform_buffer_mut(
+		&mut self,
+		handle: Handle<UniformBufferResource>,
+	) -> Option<&mut UniformBufferResource> {
+		self.uniform_buffers.get_mut(handle)
+	}
+
+	pub fn uniform_buffers(&self) -> impl Iterator<Item = &UniformBufferResource> {
+		self.uniform_buffers
+			.slots
+			.iter()
+			.filter_map(|slot| slot.value.as_ref())
 	}
 }

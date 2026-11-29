@@ -11,7 +11,7 @@ pub use screens::Screen;
 pub mod ui;
 
 pub mod rendering;
-use rendering::{Assets, CameraUniform};
+use rendering::Assets;
 
 mod board_layout;
 
@@ -33,10 +33,10 @@ pub use board_state::BoardState;
 mod player;
 pub use player::Player;
 
-/// Just to verify if hot-reload actually happened
+/// just to verify if hot-reload actually happened
 pub const VERSION: u64 = 1;
 
-/// Stores the games state
+/// stores the games state
 pub struct Game {
 	pub screen: Screen,
 	pub world: hecs::World,
@@ -44,7 +44,7 @@ pub struct Game {
 	pub assets: Assets,
 }
 
-/// Represents the serialized game state needed when hot-reloading (different from the actual game
+/// represents the serialized game state needed when hot-reloading (different from the actual game
 /// saving mechanic!)
 pub struct SerializedGame {
 	pub spawn_counter: u32,
@@ -84,12 +84,16 @@ pub fn game_render(game: &Game, renderer: &mut Renderer) {
 	renderer.clear_draws();
 
 	let scene = &game.assets;
-	renderer.gpu_context_mut().set_uniform_data(
+	let camera = game.screen.get_camera(aspect);
+	renderer.gpu_context_mut().set_uniform_fields(
 		scene.camera_uniform,
-		bytemuck::bytes_of(&CameraUniform::from_camera(
-			&game.screen.get_camera(aspect),
-			aspect,
-		)),
+		&[
+			(
+				"proj_view",
+				camera.get_projection_view_matrix(aspect).into(),
+			),
+			("position", camera.position.into()),
+		],
 	);
 
 	game.screen.render(renderer, game);

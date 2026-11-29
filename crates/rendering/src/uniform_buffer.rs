@@ -1,4 +1,8 @@
-use std::marker::PhantomData;
+use crate::{
+	shader::ReflectedUniform,
+	uniform_pack::{UniformPackData, UniformPackError, UniformValue},
+};
+use std::{marker::PhantomData, num::NonZeroU64};
 use wgpu::{
 	BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindGroupLayoutDescriptor,
 	BindGroupLayoutEntry, BindingType, Buffer, BufferBindingType, BufferUsages, Device, Queue,
@@ -7,12 +11,13 @@ use wgpu::{
 };
 
 /// a uniform buffer whose data is plain bytes, so it can live in the engine
-/// registry without depending on a game-defined type's drop glue.
+/// registry without depending on a game-defined type's drop glue
 pub struct UniformBufferResource {
 	buffer: Buffer,
 	bind_group: BindGroup,
 	bind_group_layout: BindGroupLayout,
 	size: u64,
+	pack: Option<UniformPackData>,
 }
 impl UniformBufferResource {
 	pub(crate) fn new(
@@ -20,6 +25,27 @@ impl UniformBufferResource {
 		stages: ShaderStages,
 		label: Option<&str>,
 		device: &Device,
+	) -> Self {
+		Self::new_inner(data, stages, label, device, None)
+	}
+
+	/// creates a zero-initialized buffer from reflected uniform field offsets and size
+	pub(crate) fn new_pack(
+		uniform: &ReflectedUniform,
+		label: Option<&str>,
+		device: &Device,
+	) -> Self {
+		let pack = UniformPackData::new(uniform);
+		let data = pack.data().to_vec();
+		Self::new_inner(&data, uniform.visibility, label, device, Some(pack))
+	}
+
+	fn new_inner(
+		data: &[u8],
+		stages: ShaderStages,
+		label: Option<&str>,
+		device: &Device,
+		pack: Option<UniformPackData>,
 	) -> Self {
 		let buffer = device.create_buffer_init(&BufferInitDescriptor {
 			label,
@@ -34,7 +60,7 @@ impl UniformBufferResource {
 				ty: BindingType::Buffer {
 					ty: BufferBindingType::Uniform,
 					has_dynamic_offset: false,
-					min_binding_size: None,
+					min_binding_size: NonZeroU64::new(data.len() as u64),
 				},
 				count: None,
 			}],
@@ -55,7 +81,32 @@ impl UniformBufferResource {
 			bind_group,
 			bind_group_layout,
 			size: data.len() as u64,
+			pack,
 		}
+	}
+
+	pub(crate) fn set_fields(
+		&mut self,
+		fields: &[(&str, UniformValue)],
+	) -> Result<(), UniformPackError> {
+		self.pack
+			.as_mut()
+			.ok_or(UniformPackError::NotPacked)?
+			.set_fields(fields)
+	}
+
+	pub(crate) fn upload(&self, queue: &Queue) {
+		let data = self
+			.pack
+			.as_ref()
+			.expect("cannot upload a non-packed uniform buffer by field names")
+			.data();
+		assert_eq!(
+			data.len() as u64,
+			self.size,
+			"uniform pack data size does not match the registered buffer"
+		);
+		queue.write_buffer(&self.buffer, 0, data);
 	}
 
 	pub(crate) fn update(&self, data: &[u8], queue: &Queue) {
@@ -71,12 +122,16 @@ impl UniformBufferResource {
 		&self.bind_group_layout
 	}
 
+	pub(crate) fn size(&self) -> u64 {
+		self.size
+	}
+
 	pub(crate) fn bind_group(&self) -> &BindGroup {
 		&self.bind_group
 	}
 }
 
-/// Typed uniform buffer for engine-owned uniform values.
+/// typed uniform buffer for engine-owned uniform values
 pub struct UniformBuffer<T: bytemuck::Pod + bytemuck::Zeroable> {
 	raw: UniformBufferResource,
 	phantom: PhantomData<T>,
@@ -108,7 +163,7 @@ where
 		self.raw.layout()
 	}
 
-	/// The bind group itself, for registering with [crate::Gpu].
+	/// the bind group itself, for registering with [crate::GpuContext]
 	pub fn bind_group(&self) -> &BindGroup {
 		self.raw.bind_group()
 	}

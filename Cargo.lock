@@ -985,7 +985,6 @@ dependencies = [
 name = "game"
 version = "0.1.0"
 dependencies = [
- "bytemuck",
  "cgmath-next",
  "directories",
  "egui",
@@ -2977,6 +2976,7 @@ dependencies = [
 name = "sphynx_derive_vertex_attrib"
 version = "0.1.0"
 dependencies = [
+ "proc-macro2",
  "quote",
  "syn 3.0.9",
 ]
@@ -3064,6 +3064,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "cgmath-next",
+ "naga",
  "notify-debouncer-full 0.7.0",
  "serde",
  "serde_json",

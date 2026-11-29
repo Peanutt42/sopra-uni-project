@@ -5,7 +5,7 @@ use sphynx_hecs_component::ComponentType;
 use sphynx_hecs_component::reflection::{ValueMut, VisitorMut};
 use std::collections::HashSet;
 
-/// Persistent UI state for [`entity_inspector`].
+/// persistent UI state for [`entity_inspector`]
 #[derive(Default)]
 pub struct InspectorState {
 	pub selected: Option<Entity>,
@@ -14,7 +14,7 @@ pub struct InspectorState {
 	pub add_component_filter: String,
 }
 
-/// Draws the ECS inspector window for the given world.
+/// draws the ECS inspector window for the given world
 pub fn entity_inspector(
 	ctx: &egui::Context,
 	world: &mut World,
@@ -259,8 +259,8 @@ impl<'a> ComponentUi<'a> {
 		}
 	}
 
-	/// The ui fields should be drawn into: the inside of the component frame when
-	/// one is open, otherwise the parent ui.
+	/// the ui fields should be drawn into: the inside of the component frame when
+	/// one is open, otherwise the parent ui
 	fn content_ui(&mut self) -> &mut egui::Ui {
 		if let Some(frame) = &mut self.frame {
 			&mut frame.content_ui
@@ -273,7 +273,7 @@ impl<'a> ComponentUi<'a> {
 		self.depth as f32 * 16.0
 	}
 
-	/// Starts a nested group (struct, tuple or sequence).
+	/// starts a nested group (struct, tuple or sequence)
 	fn begin_group(&mut self, type_name: &str) {
 		if !self.visible || self.removed {
 			return;
@@ -307,8 +307,8 @@ impl VisitorMut for ComponentUi<'_> {
 		let key = format!("comp::{name}");
 		let mut open = !self.collapsed.contains(&key);
 
-		// The outline wraps the header *and* the fields so components are easy to
-		// tell apart at a glance.
+		// the outline wraps the header *and* the fields so components are easy to
+		// tell apart at a glance
 		let frame = egui::Frame::new()
 			.fill(self.ui.style().visuals.extreme_bg_color)
 			.stroke(self.ui.style().visuals.widgets.noninteractive.bg_stroke)

@@ -9,7 +9,6 @@ edition = "2024"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-bytemuck = { workspace = true }
 cgmath-next = { workspace = true }
 egui = { workspace = true }
 hecs = { workspace = true }

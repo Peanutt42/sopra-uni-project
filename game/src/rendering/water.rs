@@ -1,24 +1,10 @@
 use serde::{Deserialize, Serialize};
 use sphynx_rendering::{
 	BindGroupHandle, DrawCommand, GpuContext, Mesh, MeshHandle, PCN_Vertex, ShaderHandle,
-	ShaderStages, UniformBufferHandle, include_shader,
+	UniformBufferHandle, sphynx_wesl_include::include_wesl, wesl_builder,
 };
 
-#[repr(C)]
-#[derive(Debug, Copy, Clone, bytemuck::Pod, bytemuck::Zeroable)]
-struct TimeUniform {
-	elapsed: f32,
-	_padding: [f32; 3],
-}
-
-impl TimeUniform {
-	fn new(elapsed: f32) -> Self {
-		Self {
-			elapsed,
-			_padding: [0.0; 3],
-		}
-	}
-}
+const WATER_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "water");
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Water {
@@ -57,7 +43,7 @@ impl Water {
 				let z0 = -half_size + row as f32 * step;
 				let z1 = z0 + step;
 
-				// Two triangles per cell, wound counter-clockwise from above.
+				// two triangles per cell, wound counter-clockwise from above
 				vertices.push(vertex(x0, z0));
 				vertices.push(vertex(x0, z1));
 				vertices.push(vertex(x1, z0));
@@ -69,27 +55,20 @@ impl Water {
 		let mesh = Mesh::with_vertices(&vertices, None, gpu_context.device());
 		let mesh = gpu_context.register_mesh(mesh);
 
-		let (time_uniform, time_layout, time_bind_group) = gpu_context.register_uniform_buffer(
-			bytemuck::bytes_of(&TimeUniform::new(0.0)),
-			ShaderStages::VERTEX,
+		let (time_uniform, time_bind_group) = gpu_context.register_uniform_pack(
+			WATER_SHADER_SOURCE,
+			"time",
 			Some("Water Time Uniform Buffer"),
 		);
+		gpu_context.set_uniform_fields(time_uniform, &[("elapsed", 0.0.into())]);
 
-		let camera_layout = gpu_context.bind_group(camera_bind_group).layout.clone();
-		let light_layout = gpu_context.bind_group(light_bind_group).layout.clone();
-
-		let shader = include_shader!(
-			"../assets/shaders",
-			"water",
-			&[
-				Some(&camera_layout),
-				Some(&light_layout),
-				Some(&time_layout)
-			],
-			gpu_context.device(),
-			gpu_context.target_format()
+		let shader = gpu_context.create_shader(
+			wesl_builder!("../assets/shaders", "water")
+				.vertex::<PCN_Vertex>()
+				.bind_group("camera", camera_bind_group)
+				.bind_group("light", light_bind_group)
+				.uniform("time", time_uniform),
 		);
-		let shader = gpu_context.register_shader(shader);
 
 		Self {
 			mesh,
@@ -107,18 +86,13 @@ impl Water {
 	}
 
 	pub fn upload(&self, gpu_context: &mut GpuContext) {
-		gpu_context.set_uniform_data(
-			self.time_uniform,
-			bytemuck::bytes_of(&TimeUniform::new(self.elapsed)),
-		);
+		gpu_context.set_uniform_fields(self.time_uniform, &[("elapsed", self.elapsed.into())]);
 	}
 
 	pub fn draw_command(&self) -> DrawCommand {
-		DrawCommand::new(self.shader, self.mesh).with_bind_groups([
-			Some(self.camera_bind_group),
-			Some(self.light_bind_group),
-			Some(self.time_bind_group),
-			None,
-		])
+		DrawCommand::new(self.shader, self.mesh)
+			.with_named_bind_group("camera", self.camera_bind_group)
+			.with_named_bind_group("light", self.light_bind_group)
+			.with_named_bind_group("time", self.time_bind_group)
 	}
 }

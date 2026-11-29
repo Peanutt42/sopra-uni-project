@@ -1,13 +1,17 @@
 use std::hash::{Hash, Hasher};
 
+use crate::shader::VertexLayoutInfo;
 use sphynx_derive_vertex_attrib::Vertex;
-use wgpu::{VertexAttribute, VertexBufferLayout, vertex_attr_array};
+use wgpu::VertexBufferLayout;
 
 /// trait for all vertex types: must be zero-copyable to gpu memory and return their
 /// [wgpu::VertexBufferLayout]
 pub trait Vertex: bytemuck::Pod + bytemuck::Zeroable {
 	/// returns the [wgpu::VertexBufferLayout]
 	fn desc() -> VertexBufferLayout<'static>;
+
+	/// returns the layout together with the attribute names needed for shader validation
+	fn desc_with_names() -> VertexLayoutInfo;
 }
 
 /// Position Color Normal Vertex
@@ -19,33 +23,18 @@ pub struct PCN_Vertex {
 	pub color: [f32; 3],
 	pub normal: [f32; 3],
 }
-
-impl PCN_Vertex {
-	const ATTRIBS: [VertexAttribute; 3] = vertex_attr_array![
-		0 => Float32x3,
-		1 => Float32x3,
-		2 => Float32x3
-	];
-}
-
 impl PartialEq for PCN_Vertex {
 	fn eq(&self, other: &Self) -> bool {
-		self.position == other.position && self.color == other.color && self.normal == other.normal
+		self.position.eq(&other.position)
+			&& self.color.eq(&other.color)
+			&& self.normal.eq(&other.normal)
 	}
 }
-
 impl Eq for PCN_Vertex {}
-
 impl Hash for PCN_Vertex {
 	fn hash<H: Hasher>(&self, state: &mut H) {
-		self.position[0].to_bits().hash(state);
-		self.position[1].to_bits().hash(state);
-		self.position[2].to_bits().hash(state);
-		self.color[0].to_bits().hash(state);
-		self.color[1].to_bits().hash(state);
-		self.color[2].to_bits().hash(state);
-		self.normal[0].to_bits().hash(state);
-		self.normal[1].to_bits().hash(state);
-		self.normal[2].to_bits().hash(state);
+		self.position.iter().for_each(|v| v.to_bits().hash(state));
+		self.color.iter().for_each(|v| v.to_bits().hash(state));
+		self.normal.iter().for_each(|v| v.to_bits().hash(state));
 	}
 }
