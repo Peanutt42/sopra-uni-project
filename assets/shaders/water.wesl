@@ -1,6 +1,6 @@
 import sphynx_engine::pcn_vertex::PCN_Vertex;
-import sphynx_engine::camera::Camera;
-import sphynx_engine::light::Light;
+import package::camera::Camera;
+import package::light::Light;
 
 struct VertexOutput {
 	@builtin(position) position: vec4<f32>,

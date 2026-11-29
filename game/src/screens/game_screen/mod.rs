@@ -1,14 +1,18 @@
 use crate::{
-	BoardState, Config, FieldSize, GamePhase, Orientation, Screen,
+	BoardState, Config, GamePhase, Orientation, Screen,
 	board_layout::{BoardLayout, BoardSide},
+	rendering::{
+		LightUniform,
+		ship_render::{cells_center, ship_transform, transform_for},
+	},
 	screens::StartScreen,
-	ship_render::{cells_center, ship_transform, transform_for},
 };
+use cgmath::{Deg, Point3};
 use egui::Context;
 use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
 use sphynx_logging::info;
-use sphynx_rendering::{Camera, LightUniform, Renderer};
+use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
 
 mod board_view;
 mod placement;
@@ -23,6 +27,8 @@ use tray::tray_slots;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameScreen {
+	config: Config,
+	camera: Camera,
 	area_id: egui::Id,
 	go_to_start_screen: bool,
 	elapsed_seconds: f32,
@@ -35,10 +41,21 @@ pub struct GameScreen {
 	#[serde(default)]
 	confirm_attack: bool,
 }
-impl Default for GameScreen {
-	fn default() -> Self {
-		let field_size = FieldSize::default();
+
+impl GameScreen {
+	pub fn new(config: Config) -> Self {
+		let field_size = config.board.clone();
+
 		Self {
+			config,
+			camera: Camera::orthographic(
+				Point3::new(0.0, 20.0, 0.0),
+				Deg(-90.0).into(),
+				Deg(-90.0).into(),
+				55.0,
+				0.0,
+				1000.0,
+			),
 			area_id: egui::Id::unique("game_screen_menu"),
 			go_to_start_screen: false,
 			elapsed_seconds: 0.0,
@@ -50,36 +67,27 @@ impl Default for GameScreen {
 			confirm_attack: false,
 		}
 	}
-}
-impl GameScreen {
+
 	pub fn update(&mut self, _input: &Input, dt: f32, _frame: u64) -> Option<Screen> {
 		self.elapsed_seconds += dt;
 
 		if self.go_to_start_screen {
 			info!(Game, "Switching to StartScreen");
-			return Some(Screen::Start(StartScreen::default()));
+			return Some(Screen::Start(StartScreen::new(self.config.clone())));
 		}
 
 		None
 	}
 
-	pub fn view_size(&self, config: &Config, aspect: f32) -> f32 {
-		let tray_slots = if self.phase == GamePhase::Placement {
-			config
-				.normalized_ships()
-				.iter()
-				.map(|ship| ship.amount.get())
-				.sum()
-		} else {
-			0
-		};
-
-		BoardLayout::new(config.board.clone(), self.phase).view_size(aspect, tray_slots)
+	pub fn get_camera(&self, aspect_ratio: f32) -> Camera {
+		self.camera
+			.with_view_size(self.view_size(&self.config, aspect_ratio))
 	}
 
-	pub fn render(&self, renderer: &mut Renderer, config: &Config) {
+	pub fn render(&self, renderer: &mut Renderer, game: &crate::Game) {
+		let config = &self.config;
 		let layout = BoardLayout::new(self.player_board.field_size.clone(), self.phase);
-		let bounds = renderer.ship_model_bounds;
+		let bounds = game.assets.ship_bounds;
 		let instances = ship_inventory(config, &self.player_board);
 		let hidden_ship = if self.preview.is_some() {
 			dragged_ship_index(&self.drag_state)
@@ -87,23 +95,16 @@ impl GameScreen {
 			None
 		};
 
-		renderer.ship_instances.clear();
+		let mut ship_transforms: Vec<Transform> = Vec::new();
 		for (index, ship) in self.player_board.ships.iter().enumerate() {
 			if Some(index) == hidden_ship {
 				continue;
 			}
-			renderer
-				.ship_instances
-				.push(ship_transform(ship, BoardSide::Player, &layout, &bounds));
+			ship_transforms.push(ship_transform(ship, BoardSide::Player, &layout, &bounds));
 		}
 		if self.phase == GamePhase::Attack {
 			for ship in &self.enemy_board.ships {
-				renderer.ship_instances.push(ship_transform(
-					ship,
-					BoardSide::Enemy,
-					&layout,
-					&bounds,
-				));
+				ship_transforms.push(ship_transform(ship, BoardSide::Enemy, &layout, &bounds));
 			}
 		} else {
 			let hidden_instance = match (&self.drag_state, &self.preview) {
@@ -119,7 +120,7 @@ impl GameScreen {
 				if Some(instance.id) == hidden_instance {
 					continue;
 				}
-				renderer.ship_instances.push(transform_for(
+				ship_transforms.push(transform_for(
 					layout.tray_slot(instances.len(), instance.id),
 					instance.ship_type.cell_count(),
 					Orientation::Normal,
@@ -132,7 +133,7 @@ impl GameScreen {
 			let cells = preview
 				.ship_type
 				.occupied_cells(preview.start, preview.orientation);
-			renderer.ship_instances.push(transform_for(
+			ship_transforms.push(transform_for(
 				cells_center(&layout, BoardSide::Player, &cells),
 				cells.len(),
 				preview.orientation,
@@ -140,10 +141,30 @@ impl GameScreen {
 			));
 		}
 
-		renderer.light_uniform = LightUniform::new([0.0, 20.0, 0.0], [0.05, 0.38, 0.5]);
+		let scene = game.assets;
+		renderer.set_instances(
+			scene.ship_instances,
+			ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+
+		renderer.submit_draw(
+			DrawCommand::new(scene.default_shader, game.assets.ship_mesh)
+				.with_instances(scene.ship_instances)
+				.with_bind_group(0, scene.camera_bind_group)
+				.with_bind_group(1, scene.light_bind_group),
+		);
+
+		renderer.gpu_context_mut().set_uniform_data(
+			scene.light_uniform,
+			bytemuck::bytes_of(&LightUniform::new([0.0, 20.0, 0.0], [0.05, 0.38, 0.5])),
+		);
 	}
 
-	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera, config: &Config) {
+	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) {
+		let config = &self.config;
 		self.player_board.field_size = config.board.clone();
 		self.enemy_board.field_size = config.board.clone();
 
@@ -297,5 +318,19 @@ impl GameScreen {
 				show_tray_label: instances.iter().any(|instance| !instance.placed),
 			},
 		);
+	}
+
+	fn view_size(&self, config: &Config, aspect: f32) -> f32 {
+		let tray_slots = if self.phase == GamePhase::Placement {
+			config
+				.normalized_ships()
+				.iter()
+				.map(|ship| ship.amount.get())
+				.sum()
+		} else {
+			0
+		};
+
+		BoardLayout::new(config.board.clone(), self.phase).view_size(aspect, tray_slots)
 	}
 }

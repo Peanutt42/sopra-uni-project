@@ -19,7 +19,7 @@ impl CameraController {
 		Self { speed, sensitivity }
 	}
 
-	pub fn update(&mut self, input: &Input, camera: &mut Camera, dt: f32) {
+	pub fn update_camera(&self, input: &Input, camera: &mut Camera, dt: f32) {
 		if input.is_mouse_button_down(MouseButton::Right) {
 			camera.yaw += Rad(input.mouse_delta.x) * self.sensitivity;
 			camera.pitch -= Rad(input.mouse_delta.y) * self.sensitivity;

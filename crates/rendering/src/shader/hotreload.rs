@@ -18,14 +18,28 @@ use wgpu::{
 	VertexBufferLayout,
 };
 
-/// includes a wesl shader module from the specified shader package (also supports hot-reloading)
+// TODO: refactor shader creation
 #[macro_export]
 macro_rules! include_shader {
+	($shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
+		$crate::Shader::from_wesl::<$crate::PCN_Vertex>(
+			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+				.join($shader_root_dir)
+				.to_string_lossy(),
+			$shader_module_name,
+			None,
+			$bindings,
+			$device,
+			$swapchain_format,
+		)
+	}};
+}
+
+/// includes a wesl shader module from the specified shader package (also supports hot-reloading)
+#[macro_export]
+macro_rules! include_instanced_shader {
 	($shader_root_dir:literal, $shader_module_name:literal, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
-		$crate::shader::hotreload::Shader::from_wesl_instanced::<
-			$crate::vertex::PCN_Vertex,
-			$crate::instance_data::Model_InstanceData,
-		>(
+		$crate::Shader::from_wesl_instanced::<$crate::PCN_Vertex, $crate::Model_InstanceData>(
 			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
 				.join($shader_root_dir)
 				.to_string_lossy(),
@@ -40,7 +54,7 @@ macro_rules! include_shader {
 /// same as [include_shader] but for custom Vertex and Instance datatypes (also supports
 /// hot-reloading)
 #[macro_export]
-macro_rules! include_custom_shader {
+macro_rules! include_custom_instanced_shader {
 	($vertex:expr, $instance:expr, $shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
 		$crate::Shader::from_wesl_instanced::<$vertex, $instance>(
 			&::std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

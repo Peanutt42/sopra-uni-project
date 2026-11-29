@@ -7,13 +7,28 @@ use wgpu::{
 	VertexBufferLayout,
 };
 
-/// includes a wesl shader module from the specified shader package
+// TODO: refactor shader creation
 #[macro_export]
 macro_rules! include_shader {
+	($shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
+		$crate::Shader::from_str::<$crate::PCN_Vertex>(
+			$crate::sphynx_wesl_include::include_wesl!($shader_root_dir, $shader_module_name),
+			None,
+			Some($shader_module_name),
+			$bindings,
+			$device,
+			$swapchain_format,
+		)
+	}};
+}
+
+/// includes a wesl shader module from the specified shader package
+#[macro_export]
+macro_rules! include_instanced_shader {
 	($shader_root_dir:literal, $shader_module_name:literal, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
-		$crate::include_custom_shader!(
-			$crate::vertex::PCN_Vertex,
-			$crate::instance_data::Model_InstanceData,
+		$crate::include_custom_instanced_shader!(
+			$crate::PCN_Vertex,
+			$crate::Model_InstanceData,
 			$shader_root_dir,
 			$shader_module_name,
 			$bindings,
@@ -25,10 +40,10 @@ macro_rules! include_shader {
 
 /// same as [include_shader] but for custom Vertex and Instance datatypes
 #[macro_export]
-macro_rules! include_custom_shader {
+macro_rules! include_custom_instanced_shader {
 	($vertex:ty, $instance:ty, $shader_root_dir:expr, $shader_module_name:expr, $bindings:expr, $device:expr, $swapchain_format:expr) => {{
 		$crate::Shader::from_str_instanced::<$vertex, $instance>(
-			::sphynx_wesl_include::include_wesl!($shader_root_dir, $shader_module_name),
+			$crate::sphynx_wesl_include::include_wesl!($shader_root_dir, $shader_module_name),
 			Some($shader_module_name),
 			$bindings,
 			$device,

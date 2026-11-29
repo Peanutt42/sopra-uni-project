@@ -1,7 +1,7 @@
 import sphynx_engine::pcn_vertex::PCN_Vertex;
 import sphynx_engine::instance::InstanceData;
-import sphynx_engine::camera::Camera;
-import sphynx_engine::light::{Light, light_equation};
+import package::camera::Camera;
+import package::light::{Light, light_equation};
 
 struct VertexOutput {
 	@builtin(position) position: vec4<f32>,
