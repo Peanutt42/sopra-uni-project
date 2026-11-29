@@ -17,6 +17,10 @@ var<uniform> light: Light;
 
 struct Time {
 	elapsed: f32,
+	// uniform struct sizes must be a multiple of 16 bytes
+	_padding0: f32,
+	_padding1: f32,
+	_padding2: f32,
 }
 @group(2) @binding(0)
 var<uniform> time: Time;
