@@ -74,12 +74,12 @@ impl EngineConfig {
 /// mega object of everything the engine owns
 pub(crate) struct Engine<G, S> {
 	config: EngineConfig,
-	/// None while the window has not yet been created
+	/// none while the window has not yet been created
 	window: Option<Arc<Window>>,
-	/// None until the renderer has finished initializing
+	/// none until the renderer has finished initializing
 	renderer: Option<Renderer>,
-	/// Renderer creation can be asynchronous (web); the event loop collects it
-	/// here and moves it into `renderer` once ready.
+	/// renderer creation can be asynchronous (web). the event loop collects it
+	/// here and moves it into `renderer` once ready
 	renderer_init: Option<platform::RendererInit>,
 	input: Input,
 	last_update_time: Instant,
@@ -114,7 +114,9 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 	) -> Result<Self, EngineError> {
 		info!(General, "=== INITIALIZING ===");
 
-		let game_ptr = (game_api.create)();
+		// the game is created once the renderer (and therefore the gpu context)
+		// is ready. see `poll_renderer_init`
+		let game_ptr = std::ptr::null_mut();
 
 		Ok(Self {
 			config,
@@ -159,6 +161,14 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 				info!(Rendering, "=== RENDERER READY ===");
 				self.last_update_time = Instant::now();
 				self.renderer = Some(renderer);
+
+				let api = &self.game_api;
+				let gpu = self
+					.renderer
+					.as_mut()
+					.expect("renderer was just installed")
+					.gpu_context_mut();
+				self.game_ptr = (api.create)(gpu);
 			}
 			Err(error) => {
 				error!(Rendering, "failed to initialize the renderer: {error:#}");
@@ -186,6 +196,10 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 			.renderer
 			.as_mut()
 			.expect("Renderer should have been created by now");
+		assert!(
+			!self.game_ptr.is_null(),
+			"Game should have been created together with the renderer"
+		);
 
 		let now = Instant::now();
 		let delta_time = (now - self.last_update_time).as_secs_f32();
@@ -217,6 +231,7 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 			&self.hot_reload_observer,
 			&self.game_api,
 			&mut self.game_ptr,
+			renderer.gpu_context_mut(),
 		);
 
 		let continue_running = unsafe {
@@ -345,7 +360,9 @@ impl<G: 'static, S: 'static> ApplicationHandler for Engine<G, S> {
 }
 impl<G, S> Drop for Engine<G, S> {
 	fn drop(&mut self) {
-		unsafe { (self.game_api.destroy)(self.game_ptr) };
-		self.game_ptr = std::ptr::null_mut();
+		if !self.game_ptr.is_null() {
+			unsafe { (self.game_api.destroy)(self.game_ptr) };
+			self.game_ptr = std::ptr::null_mut();
+		}
 	}
 }

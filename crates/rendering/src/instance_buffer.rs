@@ -22,7 +22,7 @@ impl<I: InstanceData> InstanceBuffer<I> {
 		Self { instances, buffer }
 	}
 
-	/// Uploads the current instances, growing the GPU buffer when needed.
+	/// uploads the current instances, growing the gpgpuuffer when needed
 	pub fn update(&mut self, queue: &Queue, device: &Device) {
 		let required_bytes = (self.instances.len() * std::mem::size_of::<I>()) as u64;
 

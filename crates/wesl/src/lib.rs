@@ -67,9 +67,9 @@ pub fn compile_module(
 		return Err("no sourcemap was included by the wesl compiler/linker".to_string());
 	};
 
-	// collect every source file that was used by the linker. This includes both
-	// the root package and dependency packages. It is used for build script /
-	// proc macro tracking and for the runtime file watcher.
+	// collect every source file that was used by the linker. this includes both
+	// the root package and dependency packages. it is used for build script /
+	// proc macro tracking and for the runtime file watcher
 	let mut files = compiler_result
 		.used_items
 		.iter()
@@ -92,7 +92,7 @@ fn dedup(paths: &mut Vec<PathBuf>) {
 	paths.dedup();
 }
 
-/// Returns (config, absolute_shader_root)
+/// returns (config, absolute_shader_root)
 fn load_wesl_package(dir: &Path) -> Result<(WeslToml, PathBuf), wesl::error::TomlError> {
 	let toml_path = dir.join("wesl.toml");
 	let config = WeslToml::from_file(toml_path)?;
@@ -100,7 +100,7 @@ fn load_wesl_package(dir: &Path) -> Result<(WeslToml, PathBuf), wesl::error::Tom
 	Ok((config, absolute_shader_root))
 }
 
-/// Mount every `path` dependency of `config` (recursively) onto the router.
+/// mount every `path` dependency of `config` (recursively) onto the router
 fn mount_deps(
 	router: &mut Router,
 	prefix: Option<&str>,

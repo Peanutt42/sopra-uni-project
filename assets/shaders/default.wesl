@@ -1,7 +1,7 @@
 import sphynx_engine::pcn_vertex::PCN_Vertex;
 import sphynx_engine::instance::InstanceData;
-import sphynx_engine::camera::Camera;
-import sphynx_engine::light::{Light, light_equation};
+import package::camera::Camera;
+import package::light::{Light, light_equation};
 
 struct VertexOutput {
 	@builtin(position) position: vec4<f32>,
@@ -19,16 +19,16 @@ var<uniform> light: Light;
 @vertex
 fn vs_main(vertex: PCN_Vertex, instance: InstanceData) -> VertexOutput {
 	let model_matrix = mat4x4<f32>(
-		instance.model_matrix_0,
-		instance.model_matrix_1,
-		instance.model_matrix_2,
-		instance.model_matrix_3,
+		instance.model_0,
+		instance.model_1,
+		instance.model_2,
+		instance.model_3,
 	);
 
 	let rotation_matrix = mat3x3<f32>(
-		instance.rotation_matrix_0,
-		instance.rotation_matrix_1,
-		instance.rotation_matrix_2,
+		instance.rotation_0,
+		instance.rotation_1,
+		instance.rotation_2,
 	);
 
 	let world_position = model_matrix * vec4<f32>(vertex.position, 1.0);

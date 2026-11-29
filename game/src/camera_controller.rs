@@ -7,7 +7,7 @@ use sphynx_rendering::Camera;
 use std::f32::consts::FRAC_PI_2;
 const SAFE_FRAC_PI_2: f32 = FRAC_PI_2 - f32::EPSILON;
 
-/// Debug free-fly camera controller
+/// debug free-fly camera controller
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct CameraController {
 	speed: f32,
@@ -19,7 +19,7 @@ impl CameraController {
 		Self { speed, sensitivity }
 	}
 
-	pub fn update(&mut self, input: &Input, camera: &mut Camera, dt: f32) {
+	pub fn update_camera(&self, input: &Input, camera: &mut Camera, dt: f32) {
 		if input.is_mouse_button_down(MouseButton::Right) {
 			camera.yaw += Rad(input.mouse_delta.x) * self.sensitivity;
 			camera.pitch -= Rad(input.mouse_delta.y) * self.sensitivity;

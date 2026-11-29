@@ -47,7 +47,7 @@ impl Default for Config {
 	}
 }
 impl Config {
-	/// Merges duplicate ship types.
+	/// merges duplicate ship types
 	pub fn normalized_ships(&self) -> Vec<ShipConfig> {
 		let mut normalized: Vec<ShipConfig> = Vec::new();
 
@@ -67,8 +67,8 @@ impl Config {
 		normalized
 	}
 
-	/// Returns whether the configuration can be played with.
-	pub(crate) fn validate(&self) -> Result<(), ConfigValidationError> {
+	/// returns whether the configuration can be played with
+	pub fn validate(&self) -> Result<(), ConfigValidationError> {
 		if self.board.x == 0 || self.board.y == 0 {
 			return Err(ConfigValidationError::EmptyBoard);
 		}
@@ -108,7 +108,7 @@ impl Config {
 		}
 	}
 
-	pub(crate) fn load_from_json(json: &str) -> serde_json::Result<Self> {
+	pub fn load_from_json(json: &str) -> serde_json::Result<Self> {
 		serde_json::from_str(json)
 	}
 
@@ -116,7 +116,7 @@ impl Config {
 		load() // either in ./native.rs or ./web.rs
 	}
 
-	pub(crate) fn save_to_json(&self) -> serde_json::Result<String> {
+	pub fn save_to_json(&self) -> serde_json::Result<String> {
 		serde_json::to_string_pretty(self)
 	}
 

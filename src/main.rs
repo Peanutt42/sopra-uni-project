@@ -38,7 +38,7 @@ mod game_lib {
 	// needed for the proc-macro magic
 	use game::{Game, SerializedGame};
 	use sphynx_input::Input;
-	use sphynx_rendering::Renderer;
+	use sphynx_rendering::{GpuContext, Renderer};
 
 	hot_functions_from_file!("game/src/hot_reload_api.rs");
 

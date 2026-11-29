@@ -1,14 +1,8 @@
 use crate::{
-	Camera, Mesh, ModelBounds, Shader, Transform, Water,
-	camera_uniform::CameraUniform,
+	GpuContext, InstanceBufferHandle,
 	depth_texture::DepthTexture,
-	include_centered_model, include_model, include_shader,
-	instance_buffer::InstanceBuffer,
+	draw_command::{DrawCommand, DrawQueue},
 	instance_data::Model_InstanceData,
-	lighting::LightUniform,
-	load_centered_obj_model, load_obj_model,
-	shader::{CAMERA_UNIFORM_BIND_GROUP, LIGHT_UNIFORM_BIND_GROUP},
-	uniform_buffer::UniformBuffer,
 };
 use sphynx_egui::EguiRenderer;
 #[cfg(target_arch = "wasm32")]
@@ -17,11 +11,10 @@ use sphynx_logging::{error, info};
 use std::sync::Arc;
 use thiserror::Error;
 use wgpu::{
-	Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, Device, DeviceDescriptor,
+	Backends, Color, CommandEncoderDescriptor, CurrentSurfaceTexture, DeviceDescriptor,
 	ExperimentalFeatures, Features, Instance, InstanceDescriptor, Limits, LoadOp, MemoryHints,
-	Operations, PowerPreference, PresentMode, Queue, RenderPassColorAttachment,
-	RenderPassDescriptor, RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration,
-	TextureFormat, TextureViewDescriptor, Trace,
+	Operations, PowerPreference, PresentMode, RenderPassColorAttachment, RenderPassDescriptor,
+	RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration, TextureViewDescriptor, Trace,
 };
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
@@ -37,8 +30,6 @@ pub enum CreateRendererError {
 	RequestDeviceError(#[from] wgpu::RequestDeviceError),
 	#[error("failed to get surface config")]
 	FailedToGetSurfaceConfig,
-	#[error("failed to load model file: {0}")]
-	FailedToLoadModelFile(#[from] tobj::LoadError),
 	#[cfg(target_arch = "wasm32")]
 	#[error("failed to initialize WebGPU or the WebGL2 fallback: {0}")]
 	FailedToInitializeWGPUOrWebGL2(Box<CreateRendererError>),
@@ -50,38 +41,14 @@ pub type CreateRendererResult = Result<Renderer, CreateRendererError>;
 pub struct Renderer {
 	surface: Surface<'static>,
 	window: Arc<Window>,
-	device: Device,
-	queue: Queue,
+	gpu_context: GpuContext,
 	pub swapchain_config: SurfaceConfiguration,
-	/// the TextureFormat that we view the swapchain texture with (should always be sRGB, even when
-	/// the underlying swapchain texture is not sRGB!)
-	swapchain_texture_view_format: TextureFormat,
 	depth_texture: DepthTexture,
-	default_shader: Shader,
-	cube_mesh: Mesh,
-	pub cube_instances: Vec<Transform>,
-	cube_instance_buffer: InstanceBuffer<Model_InstanceData>,
-
-	pub ship_instances: Vec<Transform>,
-	ship_instance_buffer: InstanceBuffer<Model_InstanceData>,
-	ship: Mesh,
-	/// Local-space bounds of `ship`; used to scale placed ships to their grid cells.
-	pub ship_model_bounds: ModelBounds,
-
-	water: Water,
-
-	pub light_uniform: LightUniform,
-	light_uniform_buffer: UniformBuffer<LightUniform>,
-
-	pub camera_uniform: CameraUniform,
-	camera_uniform_buffer: UniformBuffer<CameraUniform>,
-
+	draw_queue: DrawQueue,
 	pub egui_renderer: EguiRenderer,
 }
 
 impl Renderer {
-	pub const MAX_CUBE_INSTANCES: usize = 50 * 50;
-
 	pub async fn new(window: Arc<Window>, vsync: bool) -> CreateRendererResult {
 		#[cfg(target_arch = "wasm32")]
 		{
@@ -133,10 +100,10 @@ impl Renderer {
 			None => Instance::default(),
 		};
 
-		// On the WebGPU backend the surface is not needed to request an adapter.
-		// Delaying its creation avoids creating a WebGPU canvas context until the
+		// on the WebGPU backend the surface is not needed to request an adapter.
+		// delaying its creation avoids creating a WebGPU canvas context until the
 		// device has been acquired, which keeps the WebGL fallback possible if the
-		// adapter/device request fails.
+		// adapter/device request fails
 		let pending_surface = match backends {
 			#[cfg(target_arch = "wasm32")]
 			Some(Backends::BROWSER_WEBGPU) => None,
@@ -182,7 +149,7 @@ impl Renderer {
 		swapchain_config.format = swapchain_capabilities.formats[0];
 		let swapchain_texture_view_format = swapchain_config.format.add_srgb_suffix();
 		swapchain_config.view_formats = vec![swapchain_texture_view_format];
-		// WebGL2 only supports vsync-controlled presentation.
+		// WebGL2 only supports vsync-controlled presentation
 		#[cfg(target_arch = "wasm32")]
 		{
 			let _ = vsync;
@@ -198,61 +165,17 @@ impl Renderer {
 		}
 		surface.configure(&device, &swapchain_config);
 
-		let depth_texture = DepthTexture::new(&device, &swapchain_config);
-
-		let cube_mesh = include_model!("../../../assets/models/cube.obj", &device)?; //Mesh::with_vertices(CUBE_VERTICES, Some(CUBE_INDICES), &device);
-
-		let mut instances: Vec<Transform> = (0..Self::MAX_CUBE_INSTANCES)
-			.map(|_| Transform::default())
-			.collect::<_>();
-		let raw_instance_data = instances
-			.iter()
-			.map(|instance| instance.to_model_instance_data())
-			.collect::<Vec<_>>();
-		let cube_instance_buffer = InstanceBuffer::new(raw_instance_data, &device);
-		instances.clear();
-
-		let camera_uniform = CameraUniform::from_camera(
-			&Camera::default(),
-			Camera::get_aspect_from_swapchain(&swapchain_config),
-		);
-		let camera_uniform_buffer = UniformBuffer::for_vertex_and_fragment(
-			camera_uniform,
-			Some("CameraUniformBuffer"),
-			&device,
-		);
-
-		let light_uniform = LightUniform::new([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]);
-		let light_uniform_buffer =
-			UniformBuffer::for_fragment(light_uniform, Some("LightUniformBuffer"), &device);
-
-		let default_shader = include_shader!(
-			"../../assets/shaders",
-			"default",
-			&[
-				Some(camera_uniform_buffer.get_binding()),
-				Some(light_uniform_buffer.get_binding())
-			],
-			&device,
-			swapchain_texture_view_format
-		);
-
-		let (ship, ship_model_bounds) =
-			include_centered_model!("../../../assets/models/demo_ship/demo_ship.obj", &device)?;
-		let ship_instances = Vec::new();
-		let ship_instance_buffer =
-			InstanceBuffer::new(vec![Transform::default().to_model_instance_data()], &device);
-
-		let water = Water::new(
-			&device,
+		let gpu = GpuContext::new(
+			device,
+			queue,
 			swapchain_texture_view_format,
-			camera_uniform_buffer.get_binding(),
-			light_uniform_buffer.get_binding(),
+			DepthTexture::FORMAT,
 		);
+		let depth_texture = DepthTexture::new(gpu.device(), &swapchain_config);
 
 		let egui_renderer = EguiRenderer::new(
-			&device,
-			swapchain_texture_view_format,
+			gpu.device(),
+			gpu.target_format(),
 			None,
 			1,
 			window.clone(),
@@ -262,26 +185,44 @@ impl Renderer {
 		Ok(Self {
 			surface,
 			window,
-			device,
-			queue,
+			gpu_context: gpu,
 			swapchain_config,
-			swapchain_texture_view_format,
 			depth_texture,
-			default_shader,
-			cube_mesh,
-			cube_instance_buffer,
-			camera_uniform,
-			camera_uniform_buffer,
-			water,
-			ship_instances,
-			ship_instance_buffer,
-			ship,
-			ship_model_bounds,
-			light_uniform,
-			light_uniform_buffer,
-			cube_instances: instances,
+			draw_queue: Vec::new(),
 			egui_renderer,
 		})
+	}
+
+	pub fn gpu_context(&self) -> &GpuContext {
+		&self.gpu_context
+	}
+
+	pub fn gpu_context_mut(&mut self) -> &mut GpuContext {
+		&mut self.gpu_context
+	}
+
+	pub fn target_format(&self) -> wgpu::TextureFormat {
+		self.gpu_context.target_format()
+	}
+
+	pub fn clear_draws(&mut self) {
+		self.draw_queue.clear();
+	}
+
+	pub fn submit_draw(&mut self, command: DrawCommand) {
+		self.draw_queue.push(command);
+	}
+
+	pub fn draw_queue(&self) -> &[DrawCommand] {
+		&self.draw_queue
+	}
+
+	pub fn set_instances(
+		&mut self,
+		handle: InstanceBufferHandle,
+		instances: Vec<Model_InstanceData>,
+	) {
+		self.gpu_context.set_instance_data(handle, instances);
 	}
 
 	/// must be called when window is resized
@@ -289,21 +230,22 @@ impl Renderer {
 		self.reconfigure(new_size);
 	}
 
-	/// (Re)configures the swapchain and recreates the size-dependent
-	/// attachments for `new_size`. Safe to call whenever the surface may have
-	/// been invalidated (resizes, tiling window managers, fullscreening, ...).
+	/// (re)configures the swapchain and recreates the size-dependent
+	/// attachments for `new_size`. safe to call whenever the surface may have
+	/// been invalidated (resizes, tiling window managers, fullscreening, ...)
 	fn reconfigure(&mut self, new_size: PhysicalSize<u32>) {
 		self.swapchain_config.width = new_size.width.max(1);
 		self.swapchain_config.height = new_size.height.max(1);
-		self.surface.configure(&self.device, &self.swapchain_config);
+		self.surface
+			.configure(self.gpu_context.device(), &self.swapchain_config);
 
-		self.depth_texture = DepthTexture::new(&self.device, &self.swapchain_config);
+		self.depth_texture = DepthTexture::new(self.gpu_context.device(), &self.swapchain_config);
 	}
 
 	/// renders a new frame
 	pub fn update(
 		&mut self,
-		delta_time: f32,
+		_delta_time: f32,
 		egui_callback: impl FnOnce(&sphynx_egui::egui::Context),
 	) {
 		let surface_texture = match self.surface.get_current_texture() {
@@ -331,34 +273,13 @@ impl Renderer {
 		let surface_texture_view = surface_texture.texture.create_view(&TextureViewDescriptor {
 			// use a srgb view on the swapchain texture to ensure we render sRGB even if the
 			// swapchain texture is not sRGB itself
-			format: Some(self.swapchain_texture_view_format),
+			format: Some(self.gpu_context.target_format()),
 			..Default::default()
 		});
 
-		self.cube_instance_buffer.instances = self
-			.cube_instances
-			.iter()
-			.map(|instance| instance.to_model_instance_data())
-			.collect::<Vec<_>>();
-		self.cube_instance_buffer.update(&self.queue, &self.device);
-
-		self.camera_uniform_buffer
-			.update(self.camera_uniform, &self.queue);
-
-		self.light_uniform_buffer
-			.update(self.light_uniform, &self.queue);
-
-		self.ship_instance_buffer.instances = self
-			.ship_instances
-			.iter()
-			.map(Transform::to_model_instance_data)
-			.collect();
-		self.ship_instance_buffer.update(&self.queue, &self.device);
-
-		self.water.update(delta_time, &self.queue);
-
 		let mut encoder = self
-			.device
+			.gpu_context
+			.device()
 			.create_command_encoder(&CommandEncoderDescriptor { label: None });
 
 		encoder.push_debug_group("3d scene renderer");
@@ -380,18 +301,26 @@ impl Renderer {
 				multiview_mask: None,
 			});
 
-			self.camera_uniform_buffer
-				.bind(CAMERA_UNIFORM_BIND_GROUP, &mut rpass);
-			self.light_uniform_buffer
-				.bind(LIGHT_UNIFORM_BIND_GROUP, &mut rpass);
-			self.default_shader.bind(&mut rpass);
-			self.cube_mesh
-				.draw_instanced(&self.cube_instance_buffer, &mut rpass);
+			for command in &self.draw_queue {
+				for (group_index, bind_group_handle) in
+					command.resolve_named_bind_groups(&self.gpu_context)
+				{
+					rpass.set_bind_group(
+						group_index as u32,
+						&self.gpu_context.bind_group(bind_group_handle).bind_group,
+						&[],
+					);
+				}
 
-			self.ship
-				.draw_instanced(&self.ship_instance_buffer, &mut rpass);
-
-			self.water.draw(&mut rpass);
+				self.gpu_context.shader(command.shader).bind(&mut rpass);
+				let mesh = self.gpu_context.mesh(command.mesh);
+				match command.instances {
+					Some(handle) => {
+						mesh.draw_instanced(self.gpu_context.instance_buffer(handle), &mut rpass)
+					}
+					None => mesh.draw(&mut rpass),
+				}
+			}
 		}
 		encoder.pop_debug_group();
 
@@ -402,8 +331,8 @@ impl Renderer {
 			egui_callback(self.egui_renderer.context());
 
 			self.egui_renderer.end_frame_and_draw(
-				&self.device,
-				&self.queue,
+				self.gpu_context.device(),
+				self.gpu_context.queue(),
 				&mut encoder,
 				&surface_texture_view,
 				&self.swapchain_config,
@@ -411,7 +340,7 @@ impl Renderer {
 		}
 		encoder.pop_debug_group();
 
-		self.queue.submit(Some(encoder.finish()));
-		self.queue.present(surface_texture);
+		self.gpu_context.queue().submit(Some(encoder.finish()));
+		self.gpu_context.queue().present(surface_texture);
 	}
 }

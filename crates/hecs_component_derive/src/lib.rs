@@ -25,8 +25,8 @@ pub fn hecs_component(_attr: TokenStream, item: TokenStream) -> TokenStream {
 	expanded
 }
 
-/// Implements [`HECSComponent`] and [`sphynx_hecs_component::reflection::Reflect`], a virtual trait that does not exist.
-/// We just need it in order to trigger this proc-macro that auto-generates some functions for
+/// implements [`HECSComponent`] and [`sphynx_hecs_component::reflection::Reflect`], a virtual trait that does not exist
+/// we just need it in order to trigger this proc-macro that auto-generates some functions for
 /// hot-reloading and for realtime reflection
 #[proc_macro_derive(HECSComponent)]
 pub fn derive_hecs_component(input: TokenStream) -> TokenStream {
@@ -183,7 +183,7 @@ pub fn derive_reflect(input: TokenStream) -> TokenStream {
 			None => syn::Member::Unnamed(syn::Index::from(i)),
 		};
 
-		// Display name: field ident (without `r#`) > tuple index
+		// display name: field ident (without `r#`) > tuple index
 		let field_name = match &field.ident {
 			Some(id) => id.unraw().to_string(),
 			None => i.to_string(),
