@@ -91,7 +91,6 @@ impl Camera {
 				let half_width = half_height * aspect;
 				let inv_depth = 1.0 / (self.z_far - self.z_near);
 
-				// WebGPU clips to 0..1 depth; cgmath::ortho uses -1..1
 				Matrix4::new(
 					1.0 / half_width,
 					0.0,

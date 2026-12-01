@@ -71,7 +71,7 @@ impl GpuContext {
 		Ok(self.register_shader(shader))
 	}
 
-	/// checks reflected uniform sizes against the buffers registered for the shader's bind groups
+	/// checks reflected uniform sizes against the buffers registered for the shaders bind groups
 	fn validate_shader_uniform_sizes(&self, shader: &Shader) {
 		let reflection = shader.reflection();
 		let layouts = shader.bind_group_layouts();

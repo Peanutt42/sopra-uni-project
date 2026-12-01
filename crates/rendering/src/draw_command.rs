@@ -2,8 +2,8 @@ use crate::{BindGroupHandle, GpuContext, InstanceBufferHandle, MeshHandle, Shade
 use sphynx_logging::error;
 use std::collections::HashMap;
 
-/// collection of copyable handles to gpu / engine ressources, so that the actual rendering commands
-/// to the renderpass can be defered
+/// collection of copyable handles to gpu / engine resources, so that the actual rendering commands
+/// to the renderpass can be deferred
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DrawCommand {
 	pub(crate) shader: ShaderHandle,

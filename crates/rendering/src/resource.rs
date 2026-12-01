@@ -13,7 +13,7 @@ use wgpu::{BindGroup, BindGroupLayout};
 /// stable, copyable reference to an engine-owned gpu resource
 ///
 /// handles remain valid across game hot-reloads as the resources lifetime is bound to the
-/// renderer's registry, not in the game crate
+/// renderers registry, not in the game crate
 pub struct Handle<T> {
 	index: u32,
 	generation: u32,
@@ -72,7 +72,7 @@ impl<T> fmt::Debug for Handle<T> {
 	}
 }
 
-/// container that holds the gpu ressource, referenced by a [`Handle`]
+/// container that holds the gpu resource, referenced by a [`Handle`]
 struct Slot<T> {
 	generation: u32,
 	value: Option<T>,

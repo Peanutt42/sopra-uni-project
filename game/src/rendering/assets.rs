@@ -9,7 +9,7 @@ use crate::rendering::Water;
 
 const DEFAULT_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "default");
 
-/// all gpu assets created by the game at the start, ressources are owned by the engine
+/// all gpu assets created by the game at the start, resources are owned by the engine
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
 pub struct Assets {
 	pub default_shader: ShaderHandle,
