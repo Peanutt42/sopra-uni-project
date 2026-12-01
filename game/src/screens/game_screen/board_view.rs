@@ -1,7 +1,7 @@
 use crate::{
-	GamePhase, Position,
+	Position,
 	board_layout::{BOARD_Y, BoardLayout, BoardSide, CELL_SIZE},
-	screens::game_screen::placement::DragPreview,
+	screens::game_screen::game_phase::placement::DragPreview,
 };
 use cgmath::{Matrix4, SquareMatrix, Vector3, Vector4};
 use egui::{Align2, Color32, Context, LayerId, Painter, Pos2, Rect, Shape, Stroke};
@@ -43,11 +43,20 @@ impl BoardProjection {
 					depth,
 					1.0,
 				);
-			Vector3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w)
+			if clip.w.abs() < f32::EPSILON {
+				return None;
+			}
+			Some(Vector3::new(
+				clip.x / clip.w,
+				clip.y / clip.w,
+				clip.z / clip.w,
+			))
 		};
 
-		let near = unproject(0.0);
-		let far = unproject(1.0);
+		// WebGPU clip space goes from 0 (near) to 1 (far), so these two points
+		// define the screen-space ray for both perspective and orthographic cameras.
+		let near = unproject(0.0)?;
+		let far = unproject(1.0)?;
 		let direction = far - near;
 		if direction.y.abs() < f32::EPSILON {
 			return None;
@@ -66,16 +75,19 @@ pub fn hovered_cell(
 	ctx: &Context,
 	projection: &BoardProjection,
 	layout: &BoardLayout,
+	side: BoardSide,
 ) -> Option<Position> {
 	let pos = ctx.input(|input| input.pointer.hover_pos())?;
 	let hit = projection.hit_on_plane(pos, BOARD_Y)?;
-	layout.cell_at(hit, BoardSide::Player)
+	layout.cell_at(hit, side)
 }
 
 pub struct ViewState<'a> {
 	pub hovered_cell: Option<Position>,
 	pub preview: Option<&'a DragPreview>,
-	pub phase: GamePhase,
+	/// true means attack phase
+	pub is_attack_phase: bool,
+	pub can_attack: bool,
 	pub show_tray_label: bool,
 }
 
@@ -87,26 +99,55 @@ pub fn draw(
 ) {
 	let painter = ctx.layer_painter(LayerId::background());
 
-	draw_board(&painter, projection, layout, BoardSide::Player, |x, y| {
-		let cell = Position::new(x as i32, y as i32);
-		if state
-			.preview
-			.is_some_and(|preview| preview.overlap_cells.contains(&cell))
-		{
-			Color32::from_rgba_unmultiplied(230, 70, 70, 110)
-		} else if state.hovered_cell == Some(cell) {
-			Color32::from_white_alpha(40)
-		} else {
-			Color32::TRANSPARENT
-		}
-	});
+	draw_board(
+		&painter,
+		projection,
+		layout,
+		BoardSide::Player,
+		|x, y| {
+			let cell = Position::new(x as i32, y as i32);
+			if state
+				.preview
+				.is_some_and(|preview| preview.overlap_cells.contains(&cell))
+			{
+				Color32::from_rgba_unmultiplied(230, 70, 70, 110)
+			} else if !state.is_attack_phase && state.hovered_cell == Some(cell) {
+				Color32::from_white_alpha(40)
+			} else {
+				Color32::TRANSPARENT
+			}
+		},
+		Stroke::new(1.0, Color32::WHITE),
+	);
 	draw_board_label(&painter, projection, layout, BoardSide::Player, "Player");
 
-	if state.phase == GamePhase::Attack {
-		draw_board(&painter, projection, layout, BoardSide::Enemy, |_, _| {
-			Color32::TRANSPARENT
-		});
+	if state.is_attack_phase {
+		draw_board(
+			&painter,
+			projection,
+			layout,
+			BoardSide::Enemy,
+			|_, _| Color32::TRANSPARENT,
+			if state.can_attack {
+				Stroke::new(1.0, Color32::WHITE)
+			} else {
+				Stroke::new(0.75, Color32::from_gray(210))
+			},
+		);
 		draw_board_label(&painter, projection, layout, BoardSide::Enemy, "Enemy");
+
+		// highlight the hovered cell by thickening and brightening its border
+		if let Some(cell) = state.hovered_cell {
+			draw_cell(
+				&painter,
+				projection,
+				layout,
+				BoardSide::Enemy,
+				cell,
+				Color32::TRANSPARENT,
+				Stroke::new(3.0, Color32::WHITE),
+			);
+		}
 	} else if state.show_tray_label {
 		draw_label(
 			&painter,
@@ -138,7 +179,7 @@ fn cell_corners(
 	]
 }
 
-fn draw_cell(
+pub fn draw_cell(
 	painter: &Painter,
 	projection: &BoardProjection,
 	layout: &BoardLayout,
@@ -160,9 +201,9 @@ fn draw_board(
 	layout: &BoardLayout,
 	side: BoardSide,
 	fill: impl Fn(usize, usize) -> Color32,
+	stroke: Stroke,
 ) {
 	let field_size = layout.field_size();
-	let stroke = Stroke::new(1.0, Color32::WHITE);
 
 	for x in 0..field_size.x {
 		for y in 0..field_size.y {

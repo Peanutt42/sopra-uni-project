@@ -1,4 +1,8 @@
 use crate::Player;
+use rand::{
+	Rng, RngExt,
+	distr::{Distribution, StandardUniform},
+};
 use serde::{Deserialize, Serialize};
 
 // TODO: add Custom type
@@ -28,7 +32,7 @@ impl ShipType {
 	}
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ship {
 	owner: Player,
 	/// `type` is a keyword -> `ship_type`
@@ -132,6 +136,17 @@ impl Orientation {
 			Self::CW90 => Self::Normal,
 			Self::CW180 => Self::CW90,
 			Self::CW270 => Self::CW180,
+		}
+	}
+}
+impl Distribution<Orientation> for StandardUniform {
+	fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> Orientation {
+		match rng.random_range(0..4) {
+			0 => Orientation::Normal,
+			1 => Orientation::CW90,
+			2 => Orientation::CW180,
+			3 => Orientation::CW270,
+			_ => unreachable!(),
 		}
 	}
 }

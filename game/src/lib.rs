@@ -13,10 +13,10 @@ pub mod ui;
 pub mod rendering;
 use rendering::Assets;
 
-mod board_layout;
+mod validation;
+pub use validation::{PlacementViolation, validate_ship_placement};
 
-mod game_phase;
-pub use game_phase::GamePhase;
+mod board_layout;
 
 mod camera_controller;
 pub use camera_controller::CameraController;
@@ -28,10 +28,13 @@ mod ship;
 pub use ship::{Orientation, Position, Ship, ShipType};
 
 mod board_state;
-pub use board_state::BoardState;
+pub use board_state::{BoardState, CellState};
 
 mod player;
 pub use player::Player;
+
+mod ai;
+pub use ai::{AIStrategy, DummyAIStrategy};
 
 /// just to verify if hot-reload actually happened
 pub const VERSION: u64 = 1;

@@ -14,7 +14,7 @@ mod uniform_buffer;
 mod uniform_pack;
 mod vertex;
 
-pub use camera::{Camera, Projection};
+pub use camera::Camera;
 pub use draw_command::{DrawCommand, DrawQueue};
 pub use gpu_context::{GpuContext, ShaderStages};
 pub use instance_buffer::InstanceBuffer;

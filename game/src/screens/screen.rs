@@ -1,16 +1,16 @@
+use crate::{
+	Config,
+	screens::{EndScreen, GameScreen, StartScreen},
+};
 use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
 use sphynx_rendering::{Camera, Renderer};
-
-use crate::{
-	Config,
-	screens::{GameScreen, StartScreen},
-};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Screen {
 	Start(StartScreen),
 	Game(Box<GameScreen>),
+	End(EndScreen),
 }
 impl Screen {
 	pub fn create_default(config: Config) -> Self {
@@ -28,6 +28,7 @@ impl Screen {
 		match self {
 			Self::Start(start) => start.update(continue_running, input, dt, frame),
 			Self::Game(game) => game.update(input, dt, frame),
+			Self::End(end) => end.update(input, dt, frame),
 		}
 	}
 
@@ -35,6 +36,7 @@ impl Screen {
 		match self {
 			Self::Start(start) => start.render(renderer, game),
 			Self::Game(screen) => screen.render(renderer, game),
+			Self::End(end) => end.render(renderer, game),
 		}
 	}
 
@@ -42,6 +44,7 @@ impl Screen {
 		match self {
 			Self::Start(start) => start.egui_render(ctx),
 			Self::Game(game) => game.egui_render(ctx, camera),
+			Self::End(end) => end.egui_render(ctx),
 		}
 	}
 
@@ -49,6 +52,7 @@ impl Screen {
 		match self {
 			Self::Start(start) => start.get_camera(),
 			Self::Game(game) => game.get_camera(aspect_ratio),
+			Self::End(end) => end.get_camera(),
 		}
 	}
 }

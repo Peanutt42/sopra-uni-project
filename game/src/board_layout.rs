@@ -1,6 +1,5 @@
-use crate::{FieldSize, GamePhase, Position};
+use crate::{FieldSize, Position};
 use cgmath::Vector3;
-use sphynx_rendering::Camera;
 
 pub const CELL_SIZE: f32 = 2.0;
 pub const BOARD_Y: f32 = -1.0;
@@ -10,7 +9,6 @@ pub const LABEL_OFFSET: f32 = 1.5;
 pub const TRAY_SLOT_WIDTH: f32 = CELL_SIZE * 3.5;
 pub const TRAY_ROW_DEPTH: f32 = CELL_SIZE;
 pub const TRAY_GAP: f32 = 2.5;
-const SCREEN_FILL: f32 = 0.85;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoardSide {
@@ -18,16 +16,25 @@ pub enum BoardSide {
 	Enemy,
 }
 
+/// World-space rectangle (on the board plane) that has to be visible on screen.
+#[derive(Debug, Clone, Copy)]
+pub struct ContentBounds {
+	pub center_z: f32,
+	pub half_width: f32,
+	pub half_depth: f32,
+}
+
 #[derive(Debug, Clone)]
 pub struct BoardLayout {
 	field_size: FieldSize,
-	game_phase: GamePhase,
+	// false means attack phase
+	is_placement_phase: bool,
 }
 impl BoardLayout {
-	pub fn new(field_size: FieldSize, game_phase: GamePhase) -> Self {
+	pub fn new(field_size: FieldSize, is_placement_phase: bool) -> Self {
 		Self {
 			field_size,
-			game_phase,
+			is_placement_phase,
 		}
 	}
 
@@ -45,37 +52,49 @@ impl BoardLayout {
 	pub fn center_z(&self, side: BoardSide) -> f32 {
 		let depth = self.field_size.y as f32 * CELL_SIZE;
 
-		match (self.game_phase, side) {
-			(GamePhase::Placement, BoardSide::Player) => 0.0,
-			(GamePhase::Placement, BoardSide::Enemy) => -(depth + BOARD_GAP) / 2.0,
-			(GamePhase::Attack, BoardSide::Player) => (depth + BOARD_GAP) / 2.0,
-			(GamePhase::Attack, BoardSide::Enemy) => -(depth + BOARD_GAP) / 2.0,
+		match (self.is_placement_phase, side) {
+			(true, BoardSide::Player) => 0.0,
+			(true, BoardSide::Enemy) => -(depth + BOARD_GAP) / 2.0,
+			(false, BoardSide::Player) => (depth + BOARD_GAP) / 2.0,
+			(false, BoardSide::Enemy) => -(depth + BOARD_GAP) / 2.0,
 		}
 	}
 
-	pub fn view_size(&self, aspect: f32, tray_slot_count: usize) -> f32 {
-		let board_width = self.field_size.x as f32 * CELL_SIZE;
-		let board_depth = self.field_size.y as f32 * CELL_SIZE;
-		let (board_count, gap) = match self.game_phase {
-			GamePhase::Placement => (1.0, 0.0),
-			GamePhase::Attack => (2.0, BOARD_GAP),
-		};
-
-		let (columns, rows) = self.tray_grid(tray_slot_count);
-		let (tray_width, tray_depth) = if self.game_phase == GamePhase::Placement && rows > 0 {
-			(
-				columns as f32 * TRAY_SLOT_WIDTH,
-				TRAY_GAP + rows as f32 * TRAY_ROW_DEPTH,
-			)
+	/// Bounds of everything drawn on the board plane (boards, labels and the ship tray).
+	pub fn content_bounds(&self, tray_slot_count: usize) -> ContentBounds {
+		let (half_width, half_depth) = self.half_extents();
+		let sides: &[BoardSide] = if self.is_placement_phase {
+			&[BoardSide::Player]
 		} else {
-			(0.0, 0.0)
+			&[BoardSide::Player, BoardSide::Enemy]
 		};
 
-		let content_width = board_width.max(tray_width) + 2.0 * BOARD_LABEL_SPACE;
-		let content_height = board_depth * board_count + gap + 2.0 * BOARD_LABEL_SPACE + tray_depth;
-		let safe_aspect = Camera::get_aspect(aspect, 1.0);
+		let mut min_z = f32::INFINITY;
+		let mut max_z = f32::NEG_INFINITY;
+		let mut max_x = half_width;
+		for &side in sides {
+			let center_z = self.center_z(side);
+			min_z = min_z.min(center_z - half_depth - BOARD_LABEL_SPACE);
+			max_z = max_z.max(center_z + half_depth + BOARD_LABEL_SPACE);
+		}
 
-		(content_height / SCREEN_FILL).max(content_width / (safe_aspect * SCREEN_FILL))
+		if self.is_placement_phase {
+			let (columns, rows) = self.tray_grid(tray_slot_count);
+			if rows > 0 {
+				let tray_width = columns as f32 * TRAY_SLOT_WIDTH;
+				let tray_top = self.center_z(BoardSide::Player) + half_depth + TRAY_GAP;
+
+				max_x = max_x.max(tray_width * 0.5);
+				min_z = min_z.min(self.tray_label_position().1 - BOARD_LABEL_SPACE);
+				max_z = max_z.max(tray_top + rows as f32 * TRAY_ROW_DEPTH + BOARD_LABEL_SPACE);
+			}
+		}
+
+		ContentBounds {
+			center_z: (min_z + max_z) * 0.5,
+			half_width: max_x + BOARD_LABEL_SPACE,
+			half_depth: (max_z - min_z) * 0.5,
+		}
 	}
 
 	pub fn tray_grid(&self, slot_count: usize) -> (usize, usize) {

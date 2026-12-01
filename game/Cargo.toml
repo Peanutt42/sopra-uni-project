@@ -19,6 +19,9 @@ sphynx_input = { workspace = true }
 sphynx_logging = { workspace = true }
 sphynx_rendering = { workspace = true }
 thiserror = { workspace = true }
+rand = "0.10"
+# crossplatform time lib (for both native -> std::time re-export, for wasm compatible implementation)
+web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 directories = "6.0"
@@ -27,6 +30,8 @@ directories = "6.0"
 web-sys = { workspace = true }
 wasm-bindgen = { workspace = true }
 js-sys = { workspace = true }
+# not used directly, only indirectly by rand. needs to use wasm_js feature to work on wasm32
+getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [features]
 default = []

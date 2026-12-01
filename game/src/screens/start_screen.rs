@@ -1,10 +1,9 @@
+use crate::{CameraController, Config, Screen, screens::GameScreen};
 use cgmath::{Deg, Point3};
 use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
 use sphynx_logging::info;
 use sphynx_rendering::{Camera, Renderer};
-
-use crate::{CameraController, Config, Screen, screens::GameScreen};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StartScreen {
@@ -20,7 +19,7 @@ impl StartScreen {
 		Self {
 			config,
 			camera_controller: CameraController::new(4.0, 0.005),
-			camera: Camera::perspective(
+			camera: Camera::new(
 				Point3::new(0.0, 5.0, 20.0),
 				Deg(-90.0).into(),
 				Deg(0.0).into(),
