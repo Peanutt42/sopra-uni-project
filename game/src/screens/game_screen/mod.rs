@@ -38,7 +38,7 @@ pub struct GameScreen {
 
 impl GameScreen {
 	pub fn new(config: Config) -> Self {
-		let field_size = config.board.clone();
+		let field_size = config.board;
 
 		Self {
 			config,
@@ -150,8 +150,7 @@ impl GameScreen {
 			0
 		};
 
-		BoardLayout::new(self.config.board.clone(), self.phase.is_placemenet())
-			.content_bounds(tray_slots)
+		BoardLayout::new(self.config.board, self.phase.is_placemenet()).content_bounds(tray_slots)
 	}
 
 	/// distance from the board center needed to fit all content in a tilted

@@ -1,4 +1,4 @@
-use crate::{CellState, Config, Position, Ship};
+use crate::{Config, Position, Ship, board_state::GetCellStateResult};
 
 pub trait AIStrategy {
 	fn place_ships(&self, config: &Config) -> Vec<Ship>;
@@ -8,6 +8,6 @@ pub trait AIStrategy {
 	fn choose_cell_to_attack(
 		&mut self,
 		config: &Config,
-		get_cell_state: impl Fn(Position) -> CellState,
+		get_cell_state: impl Fn(Position) -> GetCellStateResult,
 	) -> Position;
 }

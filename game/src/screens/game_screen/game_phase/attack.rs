@@ -1,5 +1,5 @@
 use crate::{
-	AIStrategy, BoardState, Config, Game, Player, Position,
+	AIStrategy, BoardState, Config, Game, Position,
 	board_layout::{BoardLayout, BoardSide},
 	rendering::ship_render::ship_transform,
 	screens::{
@@ -16,19 +16,11 @@ use web_time::{Duration, Instant};
 
 const AI_THINK_DELAY: Duration = Duration::from_secs(1);
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-enum Turn {
-	#[default]
-	Player,
-	Enemy,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttackPhase {
 	player_board: BoardState,
 	enemy_board: BoardState,
-	#[serde(default)]
-	turn: Turn,
+	turn: BoardSide,
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
 	/// artifical)
 	#[serde(skip)]
@@ -40,14 +32,14 @@ impl AttackPhase {
 		Self {
 			player_board,
 			enemy_board,
-			turn: Turn::default(),
+			turn: BoardSide::Player, // TODO: maybe randomize this?
 			ai_timeout: None,
 		}
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.field_size.clone(), false);
+		let layout = BoardLayout::new(self.player_board.field_size, false);
 
 		let ship_transforms = self
 			.player_board
@@ -99,9 +91,9 @@ impl AttackPhase {
 		};
 
 		let projection = BoardProjection::new(camera, ctx.viewport_rect());
-		let layout = BoardLayout::new(attack_phase.player_board.field_size.clone(), false);
+		let layout = BoardLayout::new(attack_phase.player_board.field_size, false);
 
-		let can_attack = attack_phase.turn == Turn::Player && game_result.is_none();
+		let can_attack = attack_phase.turn == BoardSide::Player && game_result.is_none();
 		let hovered = if can_attack {
 			let hovered = board_view::hovered_cell(ctx, &projection, &layout, BoardSide::Enemy)
 				.filter(|cell| !attack_phase.enemy_board.attacked_cells.contains(cell));
@@ -109,14 +101,15 @@ impl AttackPhase {
 				&& ctx.input(|input| input.pointer.button_pressed(PointerButton::Primary))
 				&& let Some(cell) = hovered
 			{
-				*game_result = attack_phase.attack(Player::Human1, cell);
+				*game_result = attack_phase.attack(BoardSide::Player, cell);
 			}
 			hovered
 		} else {
 			None
 		};
 
-		if attack_phase.turn == Turn::Enemy && game_result.is_none() {
+		// artifical ai "thinking" delay
+		if attack_phase.turn == BoardSide::Enemy && game_result.is_none() {
 			if let Some(ai_timeout) = attack_phase.ai_timeout
 				&& Instant::now() >= ai_timeout
 			{
@@ -130,7 +123,7 @@ impl AttackPhase {
 
 		// the attack or AI turn might have ended the players turn in this frame
 		let hovered =
-			hovered.filter(|_| attack_phase.turn == Turn::Player && game_result.is_none());
+			hovered.filter(|_| attack_phase.turn == BoardSide::Player && game_result.is_none());
 
 		board_view::draw(
 			ctx,
@@ -170,19 +163,20 @@ impl AttackPhase {
 	}
 
 	#[must_use]
-	fn attack(&mut self, attacker: Player, cell: Position) -> Option<GameResult> {
+	fn attack(&mut self, attacker: BoardSide, cell: Position) -> Option<GameResult> {
 		let hit = match attacker {
-			Player::Human1 => self.enemy_board.attack(cell, &attacker),
-			Player::AI => self.player_board.attack(cell, &attacker),
+			BoardSide::Player => self.enemy_board.attack(cell),
+			BoardSide::Enemy => self.player_board.attack(cell),
 		}
-		.is_hit();
+		.map(|r| r.is_hit())
+		.unwrap_or(false);
 
 		self.turn = match (attacker, hit) {
-			(Player::Human1, true) | (Player::AI, false) => Turn::Player,
-			_ => Turn::Enemy,
+			(BoardSide::Player, true) | (BoardSide::Enemy, false) => BoardSide::Player,
+			_ => BoardSide::Enemy,
 		};
 
-		if self.turn == Turn::Enemy {
+		if self.turn == BoardSide::Enemy {
 			self.ai_timeout = Some(Instant::now() + AI_THINK_DELAY);
 		}
 
@@ -201,20 +195,20 @@ impl AttackPhase {
 	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
 		let cell_count = self.player_board.field_size.x * self.player_board.field_size.y;
 		if self.player_board.attacked_cells.len() >= cell_count {
-			self.turn = Turn::Player;
+			self.turn = BoardSide::Player;
 			return None;
 		}
 
 		let cell = ai.choose_cell_to_attack(config, |position| {
-			self.player_board.cell_state(position, &Player::AI)
+			self.player_board.enemy_view_of_cell_state(position)
 		});
-		self.attack(Player::AI, cell)
+		self.attack(BoardSide::Enemy, cell)
 	}
 
 	pub fn get_title(&self) -> String {
 		match self.turn {
-			Turn::Player => "Attack phase: your turn".to_string(),
-			Turn::Enemy => "Attack phase: enemy turn".to_string(),
+			BoardSide::Player => "Attack phase: your turn".to_string(),
+			BoardSide::Enemy => "Attack phase: enemy turn".to_string(),
 		}
 	}
 }

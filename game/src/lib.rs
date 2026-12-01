@@ -30,9 +30,6 @@ pub use ship::{Orientation, Position, Ship, ShipType};
 mod board_state;
 pub use board_state::{BoardState, CellState};
 
-mod player;
-pub use player::Player;
-
 mod ai;
 pub use ai::{AIStrategy, DummyAIStrategy};
 

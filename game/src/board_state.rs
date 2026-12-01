@@ -1,21 +1,33 @@
-use crate::{FieldSize, Orientation, Player, Position, Ship, ShipType};
+use crate::{FieldSize, Orientation, Position, Ship, ShipType};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CellState {
-	Hidden,
 	Water,
 	ShipHitByPlayer,
 	ShipHitByThunder,
 	SunkenShip,
-	InvalidCellPosition,
 }
 impl CellState {
 	pub fn is_hit(self) -> bool {
-		matches!(self, Self::ShipHitByPlayer | Self::ShipHitByThunder)
+		self != Self::Water
 	}
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+pub enum GetCellStateError {
+	#[error("invalid position {requested_position:?} for field size {field_size:?}")]
+	InvalidPosition {
+		requested_position: Position,
+		field_size: FieldSize,
+	},
+	#[error("this cell has not yet been attacked, so no information can be gathered about it")]
+	CellHidden,
+}
+
+pub type GetCellStateResult = Result<CellState, GetCellStateError>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoardState {
@@ -56,27 +68,31 @@ impl BoardState {
 			&& (cell.y as usize) < self.field_size.y
 	}
 
-	pub fn cell_state(&self, cell: Position, attacker: &Player) -> CellState {
-		if !self.in_bounds(cell) {
-			return CellState::InvalidCellPosition;
-		}
+	/// returns CellState for `cell`. IMPORTANT: cells that have not yet been attacked are HIDDEN,
+	/// so dont use this if you want to know the state of a cell for game logic, only when
+	/// displaying cell states for the player
+	pub fn enemy_view_of_cell_state(&self, cell: Position) -> GetCellStateResult {
+		let cell_state = self
+			.get_cell_state(cell)
+			.ok_or(GetCellStateError::InvalidPosition {
+				requested_position: cell,
+				field_size: self.field_size,
+			})?;
+
 		if !self.attacked_cells.contains(&cell) {
-			return CellState::Hidden;
+			return Err(GetCellStateError::CellHidden);
 		}
 
-		match (self.ship_at(cell).is_some(), attacker) {
-			(false, _) => CellState::Water,
-			(true, Player::Human1) => CellState::ShipHitByPlayer,
-			(true, Player::AI) => CellState::ShipHitByThunder,
-		}
+		Ok(cell_state)
 	}
 
-	/// marks the cell as attacked and returns the resulting state
-	pub fn attack(&mut self, cell: Position, attacker: &Player) -> CellState {
+	/// marks the cell as attacked and returns the resulting state. returns None on invalid cell
+	/// position
+	pub fn attack(&mut self, cell: Position) -> Option<CellState> {
 		if self.in_bounds(cell) && !self.attacked_cells.contains(&cell) {
 			self.attacked_cells.push(cell);
 		}
-		self.cell_state(cell, attacker)
+		self.get_cell_state(cell)
 	}
 
 	pub fn is_ship_sunken(&self, ship: &Ship) -> bool {
@@ -116,5 +132,21 @@ impl BoardState {
 		let cells = ship_type.occupied_cells(start, orientation);
 		cells.iter().all(|&cell| self.in_bounds(cell))
 			&& self.blocking_cells(&cells, ignore_ship).is_empty()
+	}
+
+	/// returns None on invalid cell position. be carefull not to use this function when displaying
+	/// information to the player, for that use `enemy_view_of_cell_state` so that we dont
+	/// accidentally share information about hidden cells
+	fn get_cell_state(&self, cell: Position) -> Option<CellState> {
+		if !self.in_bounds(cell) {
+			return None;
+		}
+
+		// TODO: add support for cells hit by thunder event
+		Some(if self.ship_at(cell).is_some() {
+			CellState::ShipHitByPlayer
+		} else {
+			CellState::Water
+		})
 	}
 }

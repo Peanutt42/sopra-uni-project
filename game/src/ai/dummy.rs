@@ -1,5 +1,6 @@
 use crate::{
-	AIStrategy, BoardState, CellState, Config, FieldSize, Orientation, Player, Position, Ship,
+	AIStrategy, BoardState, Config, FieldSize, Orientation, Position, Ship,
+	board_state::{GetCellStateError, GetCellStateResult},
 };
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
@@ -12,21 +13,18 @@ impl AIStrategy for DummyAIStrategy {
 	fn place_ships(&self, config: &Config) -> Vec<Ship> {
 		let mut rng = rand::rng();
 
-		let mut board_state = BoardState::new(config.board.clone());
+		let mut board_state = BoardState::new(config.board);
 
 		for ship in config.ships.iter() {
 			for _ in 0..(ship.amount.get()) {
 				loop {
-					let start_cell = random_position(&mut rng, config.board.clone());
+					let start_cell = random_position(&mut rng, config.board);
 					let orientation = rng.random::<Orientation>();
 
 					if board_state.can_place(ship.ship_type, start_cell, orientation, None) {
-						board_state.ships.push(Ship::new(
-							Player::AI,
-							ship.ship_type,
-							start_cell,
-							orientation,
-						));
+						board_state
+							.ships
+							.push(Ship::new(ship.ship_type, start_cell, orientation));
 						break;
 					}
 				}
@@ -40,12 +38,12 @@ impl AIStrategy for DummyAIStrategy {
 	fn choose_cell_to_attack(
 		&mut self,
 		config: &Config,
-		get_cell_state: impl Fn(Position) -> CellState,
+		get_cell_state: impl Fn(Position) -> GetCellStateResult,
 	) -> Position {
 		let mut rng = rand::rng();
 		loop {
-			let position = random_position(&mut rng, config.board.clone());
-			if matches!(get_cell_state(position), CellState::Hidden) {
+			let position = random_position(&mut rng, config.board);
+			if matches!(get_cell_state(position), Err(GetCellStateError::CellHidden)) {
 				return position;
 			}
 		}

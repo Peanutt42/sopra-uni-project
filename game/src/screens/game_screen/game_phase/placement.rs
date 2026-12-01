@@ -1,5 +1,5 @@
 use crate::{
-	AIStrategy, BoardState, Config, FieldSize, Game, Orientation, Player, Position, Ship, ShipType,
+	AIStrategy, BoardState, Config, FieldSize, Game, Orientation, Position, Ship, ShipType,
 	board_layout::{BoardLayout, BoardSide, TRAY_ROW_DEPTH, TRAY_SLOT_WIDTH},
 	rendering::ship_render::{cells_center, ship_transform, transform_for},
 	screens::{
@@ -64,7 +64,7 @@ impl PlacementPhase {
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.field_size.clone(), true);
+		let layout = BoardLayout::new(self.player_board.field_size, true);
 		let instances = ship_inventory(&game_screen.config, &self.player_board);
 		let hidden_instance = match (&self.drag_state, &self.preview) {
 			(Some(DragState::New { instance_id, .. }), Some(_)) => Some(*instance_id),
@@ -177,13 +177,12 @@ impl PlacementPhase {
 				let player_board = phase.player_board.clone();
 				let player_placements = player_board.ships.clone();
 
-				validate_ship_placement(&game_screen.config, Player::Human1, player_placements)
+				validate_ship_placement(&game_screen.config, player_placements)
 					.expect("the game ui should never allow invalid placements to be made");
 
 				let enemy_placements = game_screen.ai_strategy.place_ships(&game_screen.config);
-				let enemy_board =
-					validate_ship_placement(&game_screen.config, Player::AI, enemy_placements)
-						.expect("the ai enemy shall never produce invalid ship placements");
+				let enemy_board = validate_ship_placement(&game_screen.config, enemy_placements)
+					.expect("the ai enemy shall never produce invalid ship placements");
 
 				game_screen.phase = GamePhase::Attack(AttackPhase::new(player_board, enemy_board));
 				return;
@@ -191,7 +190,7 @@ impl PlacementPhase {
 		}
 
 		let projection = BoardProjection::new(camera, ctx.viewport_rect());
-		let layout = BoardLayout::new(game_screen.config.board.clone(), true);
+		let layout = BoardLayout::new(game_screen.config.board, true);
 		let hovered = hovered_cell(ctx, &projection, &layout, BoardSide::Player);
 		let instances = ship_inventory(&game_screen.config, &phase.player_board);
 
@@ -446,12 +445,9 @@ pub fn finish_drag(
 	{
 		match released {
 			DragState::New { orientation, .. } => {
-				board.ships.push(Ship::new(
-					Player::Human1,
-					preview.ship_type,
-					preview.start,
-					orientation,
-				));
+				board
+					.ships
+					.push(Ship::new(preview.ship_type, preview.start, orientation));
 			}
 			DragState::Placed {
 				ship_index,

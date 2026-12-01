@@ -174,7 +174,7 @@ impl Default for LightningEventConfig {
 	}
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FieldSize {
 	pub x: usize,
 	pub y: usize,

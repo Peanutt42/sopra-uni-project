@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::{BoardState, Config, FieldSize, Player, Position, Ship, ShipType};
+use crate::{BoardState, Config, FieldSize, Position, Ship, ShipType};
 
 #[derive(Debug, Clone, Error)]
 pub enum PlacementViolation {
@@ -16,14 +16,6 @@ pub enum PlacementViolation {
 		violating_ship: Ship,
 		out_of_bounds_cells: Vec<Position>,
 		field_size: FieldSize,
-	},
-	#[error(
-		"board belongs to {board_owner:?}, but the ship {violating_ship:?} was specified with owner {used_owner:?}"
-	)]
-	InvalidShipOwner {
-		board_owner: Player,
-		used_owner: Player,
-		violating_ship: Ship,
 	},
 	#[error(
 		"wrong amount of ships with type {ship_type:?} (expected {expected_amount}, placed: {placed_amount})"
@@ -44,10 +36,9 @@ pub enum PlacementViolation {
 
 pub fn validate_ship_placement(
 	config: &Config,
-	player: Player,
 	placements: Vec<Ship>,
 ) -> Result<BoardState, PlacementViolation> {
-	let mut board_state = BoardState::new(config.board.clone());
+	let mut board_state = BoardState::new(config.board);
 
 	// check that the ai placed all needed ships (first check: all needed are placed)
 	let needed_ships = config.normalized_ships();
@@ -74,7 +65,7 @@ pub fn validate_ship_placement(
 		});
 	}
 
-	// check that all ships are inside the board_field and are owned by `Player::AI`
+	// check that all ships are inside the board_field
 	for ship in placements.iter() {
 		let out_of_bounds_cells = ship
 			.occupied_cells()
@@ -86,14 +77,6 @@ pub fn validate_ship_placement(
 				violating_ship: ship.clone(),
 				out_of_bounds_cells,
 				field_size: board_state.field_size,
-			});
-		}
-
-		if *ship.owner() != player {
-			return Err(PlacementViolation::InvalidShipOwner {
-				board_owner: player,
-				used_owner: ship.owner().clone(),
-				violating_ship: ship.clone(),
 			});
 		}
 	}
