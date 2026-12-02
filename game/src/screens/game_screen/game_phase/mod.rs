@@ -1,0 +1,62 @@
+use crate::{
+	FieldSize, Game,
+	screens::{
+		GameScreen,
+		game_phase::{attack::AttackPhase, placement::PlacementPhase},
+	},
+};
+use egui::{Color32, Context, Ui};
+use serde::{Deserialize, Serialize};
+use sphynx_rendering::{Camera, Renderer};
+
+pub mod attack;
+pub mod placement;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GamePhase {
+	Placement(PlacementPhase),
+	Attack(AttackPhase),
+}
+impl GamePhase {
+	pub fn create_placement(field_size: FieldSize) -> Self {
+		Self::Placement(PlacementPhase::new(field_size))
+	}
+	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
+		match self {
+			Self::Placement(placement_phase) => placement_phase.render(game_screen, renderer, game),
+			Self::Attack(attack_phase) => attack_phase.render(renderer, game),
+		}
+	}
+
+	// no &mut self, as two mut borrows are not allowed and game_screen contains `self`
+	pub fn egui_render(game_screen: &mut GameScreen, ctx: &Context, camera: &Camera) {
+		match &game_screen.phase {
+			Self::Placement(_) => placement::PlacementPhase::egui_render(game_screen, ctx, camera),
+			Self::Attack(_) => attack::AttackPhase::egui_render(game_screen, ctx, camera),
+		}
+	}
+
+	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut Ui) {
+		if let GamePhase::Placement(_) = &game_screen.phase {
+			PlacementPhase::anchored_egui_render(game_screen, ui);
+		}
+	}
+
+	pub fn is_placemenet(&self) -> bool {
+		matches!(self, Self::Placement(_))
+	}
+
+	pub fn get_title(&self, game_screen: &GameScreen) -> String {
+		match self {
+			Self::Placement(placement_phase) => placement_phase.get_title(game_screen),
+			Self::Attack(attack_phase) => attack_phase.get_title(),
+		}
+	}
+
+	pub fn get_color(&self) -> Color32 {
+		match self {
+			Self::Placement(_) => egui::Color32::from_rgb(120, 190, 255),
+			Self::Attack(_) => egui::Color32::from_rgb(130, 235, 160),
+		}
+	}
+}
