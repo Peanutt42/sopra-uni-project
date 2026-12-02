@@ -2,7 +2,7 @@
 //!
 //! both derives map Rust struct fields to `wgpu::VertexAttribute`s. the generated shader
 //! locations are local to the buffer (starting at 0); the rendering crate resolves the final
-//! locations from the shader's reflection when a pipeline is created.
+//! locations from the shaders reflection when a pipeline is created.
 
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -90,7 +90,7 @@ fn expand_inner(
 	}
 
 	// for desc_with_names, the type VertexLayoutInfo must be imported by macro caller,
-	// as sphynx_rendering could be both crate or extern crate and a extra pacro input parsing is
+	// as sphynx_rendering could be both crate or extern crate and the extra macro input parsing is
 	// not worth it
 	Ok(quote! {
 		impl #trait_name for #struct_name {

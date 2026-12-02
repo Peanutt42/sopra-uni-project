@@ -42,7 +42,7 @@ impl GamePhase {
 		}
 	}
 
-	pub fn is_placemenet(&self) -> bool {
+	pub fn is_placement(&self) -> bool {
 		matches!(self, Self::Placement(_))
 	}
 

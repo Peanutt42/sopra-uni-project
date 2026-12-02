@@ -20,7 +20,7 @@ sphynx_logging = { workspace = true }
 sphynx_rendering = { workspace = true }
 thiserror = { workspace = true }
 rand = "0.10"
-# crossplatform time lib (for both native -> std::time re-export, for wasm compatible implementation)
+# cross-platform time lib (for both native -> std::time re-export, for wasm compatible implementation)
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

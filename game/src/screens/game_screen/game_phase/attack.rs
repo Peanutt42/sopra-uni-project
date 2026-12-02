@@ -22,7 +22,7 @@ pub struct AttackPhase {
 	enemy_board: BoardState,
 	turn: BoardSide,
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
-	/// artifical)
+	/// artificial)
 	#[serde(skip)]
 	ai_timeout: Option<Instant>,
 }
@@ -108,7 +108,7 @@ impl AttackPhase {
 			None
 		};
 
-		// artifical ai "thinking" delay
+		// artificial ai "thinking" delay
 		if attack_phase.turn == BoardSide::Enemy && game_result.is_none() {
 			if let Some(ai_timeout) = attack_phase.ai_timeout
 				&& Instant::now() >= ai_timeout
@@ -190,7 +190,7 @@ impl AttackPhase {
 		None
 	}
 
-	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artifical delay)
+	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artificial delay)
 	#[must_use]
 	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
 		let cell_count = self.player_board.field_size.x * self.player_board.field_size.y;

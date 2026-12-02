@@ -140,7 +140,7 @@ impl GameScreen {
 	}
 
 	fn content_bounds(&self) -> ContentBounds {
-		let tray_slots = if self.phase.is_placemenet() {
+		let tray_slots = if self.phase.is_placement() {
 			self.config
 				.normalized_ships()
 				.iter()
@@ -150,7 +150,7 @@ impl GameScreen {
 			0
 		};
 
-		BoardLayout::new(self.config.board, self.phase.is_placemenet()).content_bounds(tray_slots)
+		BoardLayout::new(self.config.board, self.phase.is_placement()).content_bounds(tray_slots)
 	}
 
 	/// distance from the board center needed to fit all content in a tilted
