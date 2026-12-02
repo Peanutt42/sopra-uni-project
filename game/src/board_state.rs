@@ -134,7 +134,7 @@ impl BoardState {
 			&& self.blocking_cells(&cells, ignore_ship).is_empty()
 	}
 
-	/// returns None on invalid cell position. be carefull not to use this function when displaying
+	/// returns None on invalid cell position. be careful not to use this function when displaying
 	/// information to the player, for that use `enemy_view_of_cell_state` so that we dont
 	/// accidentally share information about hidden cells
 	fn get_cell_state(&self, cell: Position) -> Option<CellState> {

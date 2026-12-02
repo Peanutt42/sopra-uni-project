@@ -77,7 +77,7 @@ pub enum ShaderValidationError {
 	MissingBindGroupLayout { name: String, group: u32 },
 }
 
-/// layout information extracted from a shader's WGSL source
+/// layout information extracted from a shaders WGSL source
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShaderReflection {
 	/// vertex inputs of the `vs_main` entry point, in argument order
