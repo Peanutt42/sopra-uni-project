@@ -41,23 +41,21 @@ pub fn validate_ship_placement(
 	let mut board_state = BoardState::new(config.board);
 
 	// check that the ai placed all needed ships (first check: all needed are placed)
-	let needed_ships = config.normalized_ships();
-	for needed_ship in needed_ships.iter() {
-		let expected_amount = needed_ship.amount.get();
+	for (&needed_ship_type, &expected_amount) in config.ship_amounts.iter() {
 		let matching_ship_count = placements
 			.iter()
-			.filter(|s| s.ship_type() == needed_ship.ship_type)
+			.filter(|s| s.ship_type() == needed_ship_type)
 			.count();
 		if matching_ship_count != expected_amount {
 			return Err(PlacementViolation::WrongAmountOfShips {
-				ship_type: needed_ship.ship_type,
+				ship_type: needed_ship_type,
 				expected_amount,
 				placed_amount: matching_ship_count,
 			});
 		}
 	}
 	// second check: ai placed no additional ships
-	let total_needed_ship_count = needed_ships.iter().map(|s| s.amount.get()).sum();
+	let total_needed_ship_count = config.ship_amounts.values().sum();
 	if placements.len() > total_needed_ship_count {
 		return Err(PlacementViolation::TooManyShipsPlaced {
 			expected_total_ship_amount: total_needed_ship_count,
@@ -69,9 +67,9 @@ pub fn validate_ship_placement(
 	for ship in placements.iter() {
 		let out_of_bounds_cells = ship
 			.occupied_cells()
-			.into_iter()
 			.filter(|&cell| !board_state.in_bounds(cell))
 			.collect::<Vec<_>>();
+
 		if !out_of_bounds_cells.is_empty() {
 			return Err(PlacementViolation::OutOfBoardFieldBounds {
 				violating_ship: ship.clone(),
@@ -83,14 +81,17 @@ pub fn validate_ship_placement(
 
 	// check for any overlap between ships
 	for ship in placements {
-		let cells = ship.occupied_cells();
-		let overlapping_cells = board_state.blocking_cells(&cells, None);
+		let overlapping_cells = board_state
+			.get_cell_overlap(ship.occupied_cells(), None)
+			.collect::<Vec<_>>();
+
 		if !overlapping_cells.is_empty() {
 			return Err(PlacementViolation::Overlap {
 				violating_ship: ship,
 				overlapping_cells,
 			});
 		}
+
 		board_state.ships.push(ship);
 	}
 

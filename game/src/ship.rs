@@ -5,7 +5,7 @@ use rand::{
 use serde::{Deserialize, Serialize};
 
 // TODO: add Custom type
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ShipType {
 	#[serde(rename = "EXPLORER")]
 	Explorer,
@@ -15,6 +15,8 @@ pub enum ShipType {
 	Mothership,
 }
 impl ShipType {
+	pub const ALL: &[Self] = &[Self::Explorer, Self::Cruiser, Self::Mothership];
+
 	pub fn cell_count(&self) -> usize {
 		match self {
 			Self::Explorer => 1,
@@ -23,11 +25,18 @@ impl ShipType {
 		}
 	}
 
-	pub fn occupied_cells(&self, start: Position, orientation: Orientation) -> Vec<Position> {
+	/// guaranteed to always return with len() == self.cell_count()
+	/// (moves self instead of &self so that a function can take ShipType and return impl
+	/// ExactSizeIterator<...>)
+	pub fn occupied_cells(
+		self,
+		start: Position,
+		orientation: Orientation,
+	) -> impl ExactSizeIterator<Item = Position> {
 		let step = orientation.step();
+
 		(0..self.cell_count() as i32)
-			.map(|offset| Position::new(start.x + step.x * offset, start.y + step.y * offset))
-			.collect()
+			.map(move |offset| Position::new(start.x + step.x * offset, start.y + step.y * offset))
 	}
 }
 
@@ -68,7 +77,7 @@ impl Ship {
 		self.orientation = orientation;
 	}
 
-	pub fn occupied_cells(&self) -> Vec<Position> {
+	pub fn occupied_cells(&self) -> impl ExactSizeIterator<Item = Position> {
 		self.ship_type
 			.occupied_cells(self.start_cell, self.orientation)
 	}
@@ -94,6 +103,8 @@ pub enum Orientation {
 	CW270,
 }
 impl Orientation {
+	pub const ALL: &[Self] = &[Self::Normal, Self::CW90, Self::CW180, Self::CW270];
+
 	pub fn step(self) -> Position {
 		match self {
 			Self::Normal => Position::new(1, 0),
@@ -124,6 +135,15 @@ impl Orientation {
 			Self::CW90 => Self::Normal,
 			Self::CW180 => Self::CW90,
 			Self::CW270 => Self::CW180,
+		}
+	}
+
+	pub fn inverted(self) -> Self {
+		match self {
+			Self::Normal => Self::CW180,
+			Self::CW180 => Self::Normal,
+			Self::CW90 => Self::CW270,
+			Self::CW270 => Self::CW90,
 		}
 	}
 }

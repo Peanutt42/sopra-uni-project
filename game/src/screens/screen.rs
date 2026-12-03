@@ -48,6 +48,13 @@ impl Screen {
 		}
 	}
 
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(&mut self, ui: &mut egui::Ui) {
+		if let Self::Game(game) = self {
+			game.debug_egui_render(ui)
+		}
+	}
+
 	pub fn get_camera(&self, aspect_ratio: f32) -> Camera {
 		match self {
 			Self::Start(start) => start.get_camera(),

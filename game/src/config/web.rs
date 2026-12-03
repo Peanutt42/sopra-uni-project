@@ -55,13 +55,9 @@ fn load_impl() -> Result<Config, String> {
 	let local_storage = get_local_storage()?;
 
 	match local_storage.get_item(LOCAL_STORAGE_ITEM_KEY) {
-		Ok(Some(json)) => match Config::load_from_json(&json) {
-			Ok(config) => match config.validate() {
-				Ok(()) => Ok(config),
-				Err(e) => Err(format!("configuration present but is invalid: {e}")),
-			},
-			Err(e) => Err(format!("failed to parse existing configuration: {e}")),
-		},
+		Ok(Some(json)) => {
+			Config::load_from_json(&json).map_err(|e| format!("failed to load config: {e}"))
+		}
 		Ok(None) => Err("no configuration present".to_string()),
 		Err(e) => Err(format!(
 			"failed to load configuration: {}",

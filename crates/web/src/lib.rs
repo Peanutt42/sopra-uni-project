@@ -16,6 +16,7 @@ mod browser {
 			update: game::hot_reload_api::sphynx_engine_game_update,
 			render: game::hot_reload_api::sphynx_engine_game_render,
 			egui_render: game::hot_reload_api::sphynx_engine_game_egui_render,
+			debug_egui_render: game::hot_reload_api::sphynx_engine_game_debug_egui_render,
 			serialize: game::hot_reload_api::sphynx_engine_game_serialize,
 			deserialize: game::hot_reload_api::sphynx_engine_game_deserialize,
 			version: game::hot_reload_api::sphynx_engine_game_version,

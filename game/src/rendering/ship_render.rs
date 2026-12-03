@@ -16,10 +16,15 @@ fn orientation_yaw(orientation: Orientation) -> Deg<f32> {
 	}
 }
 
-pub fn cells_center(layout: &BoardLayout, side: BoardSide, cells: &[Position]) -> Vector3<f32> {
-	cells.iter().fold(Vector3::new(0.0, 0.0, 0.0), |sum, cell| {
-		sum + layout.cell_center(side, *cell)
-	}) / cells.len() as f32
+pub fn cells_center(
+	layout: &BoardLayout,
+	side: BoardSide,
+	cells: impl ExactSizeIterator<Item = Position>,
+) -> Vector3<f32> {
+	let cells_len = cells.len();
+	cells.fold(Vector3::new(0.0, 0.0, 0.0), |sum, cell| {
+		sum + layout.cell_center(side, cell)
+	}) / cells_len as f32
 }
 
 pub fn transform_for(
@@ -46,9 +51,10 @@ pub fn ship_transform(
 	bounds: &ModelBounds,
 ) -> Transform {
 	let cells = ship.occupied_cells();
+	let cells_len = cells.len();
 	transform_for(
-		cells_center(layout, side, &cells),
-		cells.len(),
+		cells_center(layout, side, cells),
+		cells_len,
 		ship.orientation(),
 		bounds,
 	)

@@ -1,6 +1,6 @@
-use crate::ShipType;
+use crate::{Position, ShipType};
 use serde::{Deserialize, Serialize};
-use std::num::NonZero;
+use std::collections::HashMap;
 use thiserror::Error;
 
 // loading and saving uses localStorage
@@ -16,10 +16,19 @@ mod native;
 use native::{load, save};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Config {
+struct SavedConfigFormat {
 	pub server: WSServerConfig,
 	pub board: FieldSize,
 	pub ships: Vec<ShipConfig>,
+	#[serde(rename = "lightningEvent")]
+	pub lightning_event: LightningEventConfig,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Config {
+	pub server: WSServerConfig,
+	pub board: FieldSize,
+	pub ship_amounts: HashMap<ShipType, usize>,
 	#[serde(rename = "lightningEvent")]
 	pub lightning_event: LightningEventConfig,
 }
@@ -28,88 +37,36 @@ impl Default for Config {
 		Self {
 			server: WSServerConfig::default(),
 			board: FieldSize::default(),
-			ships: vec![
-				ShipConfig {
-					ship_type: ShipType::Explorer,
-					amount: NonZero::new(1).unwrap(),
-				},
-				ShipConfig {
-					ship_type: ShipType::Cruiser,
-					amount: NonZero::new(1).unwrap(),
-				},
-				ShipConfig {
-					ship_type: ShipType::Mothership,
-					amount: NonZero::new(1).unwrap(),
-				},
-			],
+			ship_amounts: [
+				(ShipType::Explorer, 3),
+				(ShipType::Cruiser, 2),
+				(ShipType::Mothership, 1),
+			]
+			.into_iter()
+			.collect(),
 			lightning_event: LightningEventConfig::default(),
 		}
 	}
 }
+impl From<SavedConfigFormat> for Config {
+	fn from(value: SavedConfigFormat) -> Self {
+		let mut ship_amounts = HashMap::new();
+		for ship_config in value.ships {
+			*ship_amounts.entry(ship_config.ship_type).or_insert(0) += ship_config.amount;
+		}
+
+		Self {
+			server: value.server,
+			board: value.board,
+			lightning_event: value.lightning_event,
+			ship_amounts,
+		}
+	}
+}
 impl Config {
-	/// merges duplicate ship types
-	pub fn normalized_ships(&self) -> Vec<ShipConfig> {
-		let mut normalized: Vec<ShipConfig> = Vec::new();
-
-		for ship_config in &self.ships {
-			if let Some(existing) = normalized
-				.iter_mut()
-				.find(|existing| existing.ship_type == ship_config.ship_type)
-			{
-				let amount = existing.amount.get() + ship_config.amount.get();
-				existing.amount =
-					NonZero::new(amount).expect("sum of non-zero amounts is non-zero");
-			} else {
-				normalized.push(ship_config.clone());
-			}
-		}
-
-		normalized
-	}
-
-	/// returns whether the configuration can be played with
-	pub fn validate(&self) -> Result<(), ConfigValidationError> {
-		if self.board.x == 0 || self.board.y == 0 {
-			return Err(ConfigValidationError::EmptyBoard);
-		}
-
-		let ship_configs = self.normalized_ships();
-		let max_ship_length = ship_configs
-			.iter()
-			.map(|ship_config| ship_config.ship_type.cell_count())
-			.max()
-			.unwrap_or(0);
-
-		if max_ship_length > self.board.x.max(self.board.y) {
-			return Err(ConfigValidationError::ShipDoesNotFit {
-				cell_count: max_ship_length,
-				board_x: self.board.x,
-				board_y: self.board.y,
-			});
-		}
-
-		let total_field_cell_count = self.board.x.saturating_mul(self.board.y);
-		let total_ship_cell_count = ship_configs.iter().fold(0usize, |total, ship_config| {
-			total.saturating_add(
-				ship_config
-					.ship_type
-					.cell_count()
-					.saturating_mul(ship_config.amount.get()),
-			)
-		});
-
-		if total_field_cell_count < total_ship_cell_count {
-			Err(ConfigValidationError::TooSmallFieldSize {
-				total_field_cell_count,
-				total_ship_cell_count,
-			})
-		} else {
-			Ok(())
-		}
-	}
-
-	pub fn load_from_json(json: &str) -> serde_json::Result<Self> {
-		serde_json::from_str(json)
+	pub fn load_from_json(json: &str) -> Result<Self, LoadConfigError> {
+		let config: SavedConfigFormat = serde_json::from_str(json)?;
+		Ok(Self::validate(config)?)
 	}
 
 	pub fn load() -> Self {
@@ -117,12 +74,78 @@ impl Config {
 	}
 
 	pub fn save_to_json(&self) -> serde_json::Result<String> {
-		serde_json::to_string_pretty(self)
+		let saved_config = SavedConfigFormat {
+			server: self.server.clone(),
+			board: self.board,
+			lightning_event: self.lightning_event.clone(),
+			ships: self
+				.ship_amounts
+				.iter()
+				.map(|(&ship_type, &amount)| ShipConfig { ship_type, amount })
+				.collect(),
+		};
+		serde_json::to_string_pretty(&saved_config)
 	}
 
 	pub fn save(&self) {
 		save(self); // either in ./native.rs or ./web.rs
 	}
+
+	/// returns whether the configuration can be played with
+	fn validate(config: SavedConfigFormat) -> Result<Self, ConfigValidationError> {
+		let mut ship_amounts = HashMap::new();
+		for ship_config in config.ships {
+			*ship_amounts.entry(ship_config.ship_type).or_insert(0) += ship_config.amount;
+		}
+
+		if config.board.x == 0 || config.board.y == 0 {
+			return Err(ConfigValidationError::EmptyBoard);
+		}
+
+		let max_ship_length = ship_amounts
+			.keys()
+			.map(ShipType::cell_count)
+			.max()
+			.unwrap_or(0);
+
+		if max_ship_length > config.board.x.max(config.board.y) {
+			return Err(ConfigValidationError::ShipDoesNotFit {
+				cell_count: max_ship_length,
+				board_x: config.board.x,
+				board_y: config.board.y,
+			});
+		}
+
+		let total_field_cell_count = config.board.x.saturating_mul(config.board.y);
+		let total_ship_cell_count =
+			ship_amounts
+				.iter()
+				.fold(0usize, |total, (ship_type, amount)| {
+					total.saturating_add(ship_type.cell_count().saturating_mul(*amount))
+				});
+
+		if total_field_cell_count < total_ship_cell_count {
+			Err(ConfigValidationError::TooSmallFieldSize {
+				total_field_cell_count,
+				total_ship_cell_count,
+			})
+		} else {
+			Ok(Self {
+				server: config.server,
+				board: config.board,
+				lightning_event: config.lightning_event,
+				ship_amounts,
+			})
+		}
+	}
+}
+
+#[derive(Debug, Error)]
+pub enum LoadConfigError {
+	#[error("failed to parse JSON file: {0}")]
+	ParseJSON(#[from] serde_json::Error),
+	#[error("validation error: {0}")]
+	Validation(#[from] ConfigValidationError),
 }
 
 #[derive(Debug, Clone, Copy, Error)]
@@ -155,7 +178,7 @@ pub struct WSServerConfig {
 pub struct ShipConfig {
 	#[serde(rename = "type")] // type is keyword
 	pub ship_type: ShipType,
-	pub amount: NonZero<usize>,
+	pub amount: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,7 +197,7 @@ impl Default for LightningEventConfig {
 	}
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FieldSize {
 	pub x: usize,
 	pub y: usize,
@@ -182,5 +205,10 @@ pub struct FieldSize {
 impl Default for FieldSize {
 	fn default() -> Self {
 		Self { x: 10, y: 5 }
+	}
+}
+impl FieldSize {
+	pub fn in_bounds(&self, position: Position) -> bool {
+		(0..self.x as i32).contains(&position.x) && (0..self.y as i32).contains(&position.y)
 	}
 }

@@ -1,5 +1,11 @@
 /// draws a simple debug window to show fps counter and have button to open entity inspector
-pub fn debug_window(ctx: &egui::Context, dt: f32, game_version: u64, show_inspector: &mut bool) {
+pub fn debug_window(
+	ctx: &egui::Context,
+	dt: f32,
+	game_version: u64,
+	show_inspector: &mut bool,
+	extra_ui_callback: impl FnOnce(&mut egui::Ui),
+) {
 	egui::Window::new(egui::RichText::new("[DEBUG]").strong())
 		.resizable(false)
 		.default_open(false)
@@ -22,5 +28,7 @@ pub fn debug_window(ctx: &egui::Context, dt: f32, game_version: u64, show_inspec
 			{
 				*show_inspector = !*show_inspector;
 			}
+
+			extra_ui_callback(ui);
 		});
 }

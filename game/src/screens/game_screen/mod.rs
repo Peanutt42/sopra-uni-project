@@ -1,5 +1,5 @@
 use crate::{
-	Config, DummyAIStrategy, Screen,
+	ComplexAIStrategy, Config, Screen,
 	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
 	screens::{EndScreen, StartScreen, end_screen::GameResult},
 };
@@ -27,7 +27,7 @@ const SCREEN_FILL: f32 = 0.95;
 pub struct GameScreen {
 	config: Config,
 	camera: Camera,
-	ai_strategy: DummyAIStrategy,
+	ai_strategy: ComplexAIStrategy,
 	area_id: egui::Id,
 	go_to_start_screen: bool,
 	elapsed_seconds: f32,
@@ -38,7 +38,7 @@ pub struct GameScreen {
 
 impl GameScreen {
 	pub fn new(config: Config) -> Self {
-		let field_size = config.board;
+		let phase = GamePhase::create_placement(config.board);
 
 		Self {
 			config,
@@ -50,11 +50,11 @@ impl GameScreen {
 				CAMERA_NEAR,
 				CAMERA_FAR,
 			),
-			ai_strategy: DummyAIStrategy::default(),
+			ai_strategy: ComplexAIStrategy::default(),
 			area_id: egui::Id::unique("game_screen_menu"),
 			go_to_start_screen: false,
 			elapsed_seconds: 0.0,
-			phase: GamePhase::create_placement(field_size),
+			phase,
 			game_result: None,
 		}
 	}
@@ -139,13 +139,14 @@ impl GameScreen {
 		}
 	}
 
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(&mut self, ui: &mut egui::Ui) {
+		GamePhase::debug_egui_render(self, ui);
+	}
+
 	fn content_bounds(&self) -> ContentBounds {
 		let tray_slots = if self.phase.is_placement() {
-			self.config
-				.normalized_ships()
-				.iter()
-				.map(|ship| ship.amount.get())
-				.sum()
+			self.config.ship_amounts.values().sum()
 		} else {
 			0
 		};

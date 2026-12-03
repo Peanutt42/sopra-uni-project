@@ -29,23 +29,14 @@ pub fn load() -> Config {
 	);
 	match std::fs::read_to_string(&filepath) {
 		Ok(json) => match Config::load_from_json(&json) {
-			Ok(config) => match config.validate() {
-				Ok(()) => {
-					debug!(Game, "successfully loaded configuration file");
-					return config;
-				}
-				Err(e) => {
-					error!(
-						Game,
-						"configuration successfully loaded but is invalid: {e}"
-					);
-				}
-			},
+			Ok(config) => {
+				debug!(Game, "successfully loaded configuration file");
+				return config;
+			}
 			Err(e) => {
 				error!(
 					Game,
-					"failed to parse existing config file at {}: {e}. using default config",
-					filepath.display()
+					"configuration successfully loaded but is invalid: {e}"
 				);
 			}
 		},
