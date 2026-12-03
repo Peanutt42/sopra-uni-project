@@ -1,4 +1,4 @@
-use crate::{FieldSize, Position};
+use crate::{BoardSize, Position};
 use cgmath::Vector3;
 use serde::{Deserialize, Serialize};
 
@@ -27,31 +27,31 @@ pub struct ContentBounds {
 
 #[derive(Debug, Clone)]
 pub struct BoardLayout {
-	field_size: FieldSize,
+	board_size: BoardSize,
 	// false means attack phase
 	is_placement_phase: bool,
 }
 impl BoardLayout {
-	pub fn new(field_size: FieldSize, is_placement_phase: bool) -> Self {
+	pub fn new(board_size: BoardSize, is_placement_phase: bool) -> Self {
 		Self {
-			field_size,
+			board_size,
 			is_placement_phase,
 		}
 	}
 
-	pub fn field_size(&self) -> &FieldSize {
-		&self.field_size
+	pub fn board_size(&self) -> &BoardSize {
+		&self.board_size
 	}
 
 	pub fn half_extents(&self) -> (f32, f32) {
 		(
-			self.field_size.x as f32 * CELL_SIZE / 2.0,
-			self.field_size.y as f32 * CELL_SIZE / 2.0,
+			self.board_size.x as f32 * CELL_SIZE / 2.0,
+			self.board_size.y as f32 * CELL_SIZE / 2.0,
 		)
 	}
 
 	pub fn center_z(&self, side: BoardSide) -> f32 {
-		let depth = self.field_size.y as f32 * CELL_SIZE;
+		let depth = self.board_size.y as f32 * CELL_SIZE;
 
 		match (self.is_placement_phase, side) {
 			(true, BoardSide::Player) => 0.0,
@@ -145,7 +145,7 @@ impl BoardLayout {
 		let x = ((hit.x + half_width) / CELL_SIZE).floor();
 		let y = ((hit.z - center_z + half_depth) / CELL_SIZE).floor();
 
-		if x >= 0.0 && x < self.field_size.x as f32 && y >= 0.0 && y < self.field_size.y as f32 {
+		if self.board_size.in_bounds(Position::new(x as i32, y as i32)) {
 			Some(Position::new(x as i32, y as i32))
 		} else {
 			None

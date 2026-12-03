@@ -203,10 +203,10 @@ fn draw_board(
 	fill: impl Fn(usize, usize) -> Color32,
 	stroke: Stroke,
 ) {
-	let field_size = layout.field_size();
+	let board_size = layout.board_size();
 
-	for x in 0..field_size.x {
-		for y in 0..field_size.y {
+	for x in 0..board_size.x {
+		for y in 0..board_size.y {
 			draw_cell(
 				painter,
 				projection,

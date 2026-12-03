@@ -1,7 +1,7 @@
 #[cfg(any(feature = "debug", debug_assertions))]
 use crate::ai::place_ships_randomly;
 use crate::{
-	AIStrategy, BoardState, Config, FieldSize, Game, Orientation, Position, Ship, ShipType,
+	AIStrategy, BoardSize, BoardState, Config, Game, Orientation, Position, Ship, ShipType,
 	board_layout::{BoardLayout, BoardSide, TRAY_ROW_DEPTH, TRAY_SLOT_WIDTH},
 	rendering::ship_render::{cells_center, ship_transform, transform_for},
 	screens::{
@@ -55,9 +55,9 @@ pub struct PlacementPhase {
 	confirm_attack: bool,
 }
 impl PlacementPhase {
-	pub fn new(field_size: FieldSize) -> Self {
+	pub fn new(board_size: BoardSize) -> Self {
 		Self {
-			player_board: BoardState::new(field_size),
+			player_board: BoardState::new(board_size),
 			drag_state: None,
 			preview: None,
 			confirm_attack: false,
@@ -65,7 +65,7 @@ impl PlacementPhase {
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.field_size, true);
+		let layout = BoardLayout::new(self.player_board.board_size, true);
 		let instances = ship_inventory(&game_screen.config, &self.player_board);
 		let hidden_instance = match (&self.drag_state, &self.preview) {
 			(Some(DragState::New { instance_id, .. }), Some(_)) => Some(*instance_id),

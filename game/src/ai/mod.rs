@@ -7,10 +7,10 @@ pub use dummy::DummyAIStrategy;
 mod complex;
 pub use complex::ComplexAIStrategy;
 
-use crate::{BoardState, Config, FieldSize, Orientation, Position, Ship};
+use crate::{BoardSize, BoardState, Config, Orientation, Position, Ship};
 use rand::{Rng, RngExt};
 
-pub fn random_position_on_board(rng: &mut impl Rng, board_field: FieldSize) -> Position {
+pub fn random_position_on_board(rng: &mut impl Rng, board_field: BoardSize) -> Position {
 	let x = rng.random_range(0..board_field.x) as i32;
 	let y = rng.random_range(0..board_field.y) as i32;
 	Position::new(x, y)

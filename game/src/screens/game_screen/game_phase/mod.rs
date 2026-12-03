@@ -1,5 +1,5 @@
 use crate::{
-	FieldSize, Game,
+	BoardSize, Game,
 	screens::{
 		GameScreen,
 		game_phase::{attack::AttackPhase, placement::PlacementPhase},
@@ -18,8 +18,8 @@ pub enum GamePhase {
 	Attack(AttackPhase),
 }
 impl GamePhase {
-	pub fn create_placement(field_size: FieldSize) -> Self {
-		Self::Placement(PlacementPhase::new(field_size))
+	pub fn create_placement(board_size: BoardSize) -> Self {
+		Self::Placement(PlacementPhase::new(board_size))
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
 		match self {

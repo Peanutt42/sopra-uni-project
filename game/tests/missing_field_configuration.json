@@ -1,0 +1,14 @@
+{
+  "server": {
+    "url": null
+  },
+  "board": {
+    "x": 10,
+    "y": 5
+  },
+  "shipsFieldIsMissingHere!!!": true,
+  "lightningEvent": {
+    "enabled": false,
+    "startRound": 0
+  }
+}

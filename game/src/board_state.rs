@@ -1,4 +1,4 @@
-use crate::{FieldSize, Orientation, Position, Ship, ShipType};
+use crate::{BoardSize, Orientation, Position, Ship, ShipType};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use thiserror::Error;
@@ -25,12 +25,12 @@ impl CellState {
 	}
 }
 
-#[derive(Debug, Clone, Copy, Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum AttackError {
 	#[error("attack cell {attack_cell:?} out of bounds of board size {board_size:?}")]
 	OutOfBounds {
 		attack_cell: Position,
-		board_size: FieldSize,
+		board_size: BoardSize,
 	},
 	#[error("the attacked cell was already attacked once")]
 	CellWasAlreadyAttacked,
@@ -38,14 +38,14 @@ pub enum AttackError {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoardState {
-	pub field_size: FieldSize,
+	pub board_size: BoardSize,
 	pub attacked_cells: HashSet<Position>,
 	pub ships: Vec<Ship>,
 }
 impl BoardState {
-	pub fn new(field_size: FieldSize) -> Self {
+	pub fn new(board_size: BoardSize) -> Self {
 		Self {
-			field_size,
+			board_size,
 			attacked_cells: HashSet::new(),
 			ships: Vec::new(),
 		}
@@ -86,7 +86,7 @@ impl BoardState {
 	}
 
 	pub fn in_bounds(&self, cell: Position) -> bool {
-		self.field_size.in_bounds(cell)
+		self.board_size.in_bounds(cell)
 	}
 
 	/// marks the cell as attacked and returns the resulting state. returns None on invalid cell
@@ -102,7 +102,7 @@ impl BoardState {
 
 		self.get_cell_state(cell).ok_or(AttackError::OutOfBounds {
 			attack_cell: cell,
-			board_size: self.field_size,
+			board_size: self.board_size,
 		})
 	}
 
@@ -177,11 +177,11 @@ impl BoardState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AttackResult {
+pub enum AttackOutcome {
 	Water,
 	Hit { sunken_ship: Option<Ship> },
 }
-impl AttackResult {
+impl AttackOutcome {
 	pub fn is_hit(&self) -> bool {
 		matches!(self, Self::Hit { .. })
 	}
@@ -196,15 +196,15 @@ pub enum EnemyCellView {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EnemyBoardView {
-	field_size: FieldSize,
+	board_size: BoardSize,
 	known_cells: Vec<Vec<EnemyCellView>>,
 	sunken_ships: Vec<Ship>,
 }
 impl EnemyBoardView {
-	pub fn new(field_size: FieldSize) -> Self {
+	pub fn new(board_size: BoardSize) -> Self {
 		Self {
-			field_size,
-			known_cells: vec![vec![EnemyCellView::Unknown; field_size.y]; field_size.x],
+			board_size,
+			known_cells: vec![vec![EnemyCellView::Unknown; board_size.y]; board_size.x],
 			sunken_ships: Vec::new(),
 		}
 	}
@@ -213,17 +213,16 @@ impl EnemyBoardView {
 		&self.sunken_ships
 	}
 
-	/// if attacked_result is None,
-	pub fn add_attack_result(&mut self, attacked_cell: Position, attack_result: AttackResult) {
-		self.known_cells[attacked_cell.x as usize][attacked_cell.y as usize] = match &attack_result
+	pub fn add_attack_result(&mut self, attacked_cell: Position, attack_outcome: AttackOutcome) {
+		self.known_cells[attacked_cell.x as usize][attacked_cell.y as usize] = match &attack_outcome
 		{
-			AttackResult::Water => EnemyCellView::Water,
-			AttackResult::Hit { .. } => EnemyCellView::Hit,
+			AttackOutcome::Water => EnemyCellView::Water,
+			AttackOutcome::Hit { .. } => EnemyCellView::Hit,
 		};
 
-		if let AttackResult::Hit {
+		if let AttackOutcome::Hit {
 			sunken_ship: Some(sunken_ship),
-		} = attack_result
+		} = attack_outcome
 		{
 			self.sunken_ships.push(sunken_ship);
 		}
@@ -273,7 +272,7 @@ impl EnemyBoardView {
 
 		if occupied_cells
 			.iter()
-			.any(|&c| !self.field_size.in_bounds(c))
+			.any(|&c| !self.board_size.in_bounds(c))
 		{
 			return 0;
 		}

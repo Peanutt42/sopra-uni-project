@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::{BoardState, Config, FieldSize, Position, Ship, ShipType};
+use crate::{BoardSize, BoardState, Config, Position, Ship, ShipType};
 
 #[derive(Debug, Clone, Error)]
 pub enum PlacementViolation {
@@ -10,12 +10,12 @@ pub enum PlacementViolation {
 		overlapping_cells: Vec<Position>,
 	},
 	#[error(
-		"ship {violating_ship:?} is out of the board field bounds {field_size:?}, see {out_of_bounds_cells:?}"
+		"ship {violating_ship:?} is out of the board field bounds {board_size}, see {out_of_bounds_cells:?}"
 	)]
 	OutOfBoardFieldBounds {
 		violating_ship: Ship,
 		out_of_bounds_cells: Vec<Position>,
-		field_size: FieldSize,
+		board_size: BoardSize,
 	},
 	#[error(
 		"wrong amount of ships with type {ship_type:?} (expected {expected_amount}, placed: {placed_amount})"
@@ -74,7 +74,7 @@ pub fn validate_ship_placement(
 			return Err(PlacementViolation::OutOfBoardFieldBounds {
 				violating_ship: ship.clone(),
 				out_of_bounds_cells,
-				field_size: board_state.field_size,
+				board_size: board_state.board_size,
 			});
 		}
 	}
