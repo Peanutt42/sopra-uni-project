@@ -28,10 +28,10 @@ mod ship;
 pub use ship::{Orientation, Position, Ship, ShipType};
 
 mod board_state;
-pub use board_state::{BoardState, CellState};
+pub use board_state::{AttackResult, BoardState, CellState, EnemyBoardView, EnemyCellView};
 
 mod ai;
-pub use ai::{AIStrategy, DummyAIStrategy};
+pub use ai::{AIStrategy, ComplexAIStrategy, DummyAIStrategy};
 
 /// just to verify if hot-reload actually happened
 pub const VERSION: u64 = 1;
@@ -108,4 +108,9 @@ pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
 	let camera = game.screen.get_camera(aspect);
 
 	game.screen.egui_render(ctx, &camera);
+}
+
+#[cfg(any(feature = "debug", debug_assertions))]
+pub fn game_debug_egui_render(game: &mut Game, ui: &mut egui::Ui) {
+	game.screen.debug_egui_render(ui);
 }

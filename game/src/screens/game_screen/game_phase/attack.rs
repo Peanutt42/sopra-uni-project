@@ -1,5 +1,5 @@
 use crate::{
-	AIStrategy, BoardState, Config, Game, Position,
+	AIStrategy, AttackResult, BoardState, CellState, Config, EnemyBoardView, Game, Position,
 	board_layout::{BoardLayout, BoardSide},
 	rendering::ship_render::ship_transform,
 	screens::{
@@ -11,29 +11,56 @@ use crate::{
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
 use serde::{Deserialize, Serialize};
+use sphynx_logging::debug;
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
 use web_time::{Duration, Instant};
 
 const AI_THINK_DELAY: Duration = Duration::from_secs(1);
 
+#[cfg(any(feature = "debug", debug_assertions))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct DebugInfo {
+	cheat_show_enemy_ships: bool,
+	show_ai_heatmap: bool,
+	ai_heatmap: Vec<Vec<usize>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttackPhase {
 	player_board: BoardState,
 	enemy_board: BoardState,
+	enemy_board_view_of_player_board: EnemyBoardView,
 	turn: BoardSide,
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
 	/// artificial)
 	#[serde(skip)]
 	ai_timeout: Option<Instant>,
+	#[cfg(any(feature = "debug", debug_assertions))]
+	debug_info: DebugInfo,
 }
 
 impl AttackPhase {
+	pub const CELL_COLOR_SUNK: egui::Color32 =
+		Color32::from_rgba_unmultiplied_const(230, 60, 60, 170);
+	pub const CELL_COLOR_HIT: egui::Color32 =
+		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
+
 	pub fn new(player_board: BoardState, enemy_board: BoardState) -> Self {
+		let field_size = player_board.field_size;
+		assert_eq!(field_size, enemy_board.field_size);
+
 		Self {
 			player_board,
 			enemy_board,
+			enemy_board_view_of_player_board: EnemyBoardView::new(field_size),
 			turn: BoardSide::Player, // TODO: maybe randomize this?
 			ai_timeout: None,
+			#[cfg(any(feature = "debug", debug_assertions))]
+			debug_info: DebugInfo {
+				cheat_show_enemy_ships: false,
+				show_ai_heatmap: false,
+				ai_heatmap: Vec::new(),
+			},
 		}
 	}
 
@@ -46,11 +73,18 @@ impl AttackPhase {
 			.ships
 			.iter()
 			.map(|ship| ship_transform(ship, BoardSide::Player, &layout, &bounds))
-			.chain(
-				self.enemy_board
-					.get_all_sunken_ships()
-					.map(|ship| ship_transform(ship, BoardSide::Enemy, &layout, &bounds)),
-			)
+			.chain({
+				#[cfg(any(feature = "debug", debug_assertions))]
+				let ships: Box<dyn std::iter::Iterator<Item = &crate::Ship>> =
+					if self.debug_info.cheat_show_enemy_ships {
+						Box::new(self.enemy_board.ships.iter())
+					} else {
+						Box::new(self.enemy_board.get_all_sunken_ships())
+					};
+				#[cfg(not(any(feature = "debug", debug_assertions)))]
+				let ships = self.enemy_board.get_all_sunken_ships();
+				ships.map(|ship| ship_transform(ship, BoardSide::Enemy, &layout, &bounds))
+			})
 			.collect::<Vec<_>>();
 
 		let scene = game.assets;
@@ -101,7 +135,12 @@ impl AttackPhase {
 				&& ctx.input(|input| input.pointer.button_pressed(PointerButton::Primary))
 				&& let Some(cell) = hovered
 			{
-				*game_result = attack_phase.attack(BoardSide::Player, cell);
+				*game_result = attack_phase.attack(
+					BoardSide::Player,
+					cell,
+					#[cfg(any(feature = "debug", debug_assertions))]
+					config,
+				);
 			}
 			hovered
 		} else {
@@ -143,11 +182,61 @@ impl AttackPhase {
 			(&attack_phase.enemy_board, BoardSide::Enemy),
 			(&attack_phase.player_board, BoardSide::Player),
 		] {
+			#[cfg(any(feature = "debug", debug_assertions))]
+			if side == BoardSide::Player && attack_phase.debug_info.show_ai_heatmap {
+				use crate::EnemyCellView;
+				let enemy_board_view = &attack_phase.enemy_board_view_of_player_board;
+
+				let max_score = attack_phase
+					.debug_info
+					.ai_heatmap
+					.iter()
+					.enumerate()
+					.flat_map(|(x, column)| {
+						column.iter().enumerate().filter_map(move |(y, score)| {
+							let cell = Position::new(x as i32, y as i32);
+							if enemy_board_view.get_cell_info(cell) == EnemyCellView::Unknown {
+								Some(*score)
+							} else {
+								None
+							}
+						})
+					})
+					.max()
+					.unwrap_or(0);
+
+				for (x, column) in attack_phase.debug_info.ai_heatmap.iter().enumerate() {
+					for (y, &score) in column.iter().enumerate() {
+						let cell = Position::new(x as i32, y as i32);
+						let color = if board.get_sunken_ship_at(cell).is_some() {
+							Self::CELL_COLOR_SUNK
+						} else {
+							Color32::from_rgba_unmultiplied(
+								0,
+								255,
+								0,
+								((score as f32 / max_score as f32) * 255.0) as u8,
+							)
+						};
+						board_view::draw_cell(
+							&painter,
+							&projection,
+							&layout,
+							side,
+							cell,
+							color,
+							Stroke::NONE,
+						);
+					}
+				}
+				continue;
+			}
+
 			for &cell in &board.attacked_cells {
-				let color = if board.ship_at(cell).is_some() {
-					Color32::from_rgba_unmultiplied(230, 60, 60, 170)
+				let color = if board.get_sunken_ship_at(cell).is_some() {
+					Self::CELL_COLOR_SUNK
 				} else {
-					Color32::from_rgba_unmultiplied(70, 130, 220, 120)
+					Self::CELL_COLOR_HIT
 				};
 				board_view::draw_cell(
 					&painter,
@@ -162,14 +251,65 @@ impl AttackPhase {
 		}
 	}
 
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
+			return;
+		};
+
+		ui.checkbox(
+			&mut attack_phase.debug_info.cheat_show_enemy_ships,
+			"Cheat show enemy ships",
+		);
+		ui.checkbox(
+			&mut attack_phase.debug_info.show_ai_heatmap,
+			"Debug show AI heatmap",
+		);
+	}
+
+	/// carries out a attack from attacker side on cell.
+	/// callers are responsible to guarantee that cell is a valid attack cell
+	/// (function panics at invalid cell, player ui and ai algorithm should guarantee valid attack cells)
 	#[must_use]
-	fn attack(&mut self, attacker: BoardSide, cell: Position) -> Option<GameResult> {
-		let hit = match attacker {
-			BoardSide::Player => self.enemy_board.attack(cell),
-			BoardSide::Enemy => self.player_board.attack(cell),
+	fn attack(
+		&mut self,
+		attacker: BoardSide,
+		cell: Position,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
+	) -> Option<GameResult> {
+		let board_being_attacked = match attacker {
+			BoardSide::Player => &mut self.enemy_board,
+			BoardSide::Enemy => &mut self.player_board,
+		};
+		let cell_state = board_being_attacked
+			.attack(cell)
+			.expect("invalid attack was performed (out-of-bounds or already attacked)");
+		let hit = cell_state.is_hit();
+
+		if attacker == BoardSide::Enemy {
+			// cell_state is Err if attack was invalid (position out of bounds or already attacked)
+			let attack_result = if hit {
+				let mut sunken_ship = self.player_board.get_sunken_ship_at(cell).cloned();
+				if cell_state != CellState::SunkenShip {
+					sunken_ship = None;
+				}
+				AttackResult::Hit { sunken_ship }
+			} else {
+				AttackResult::Water
+			};
+			self.enemy_board_view_of_player_board
+				.add_attack_result(cell, attack_result);
+
+			#[cfg(any(feature = "debug", debug_assertions))]
+			{
+				use crate::ComplexAIStrategy;
+
+				self.debug_info.ai_heatmap = ComplexAIStrategy::build_heatmap(
+					config,
+					&self.enemy_board_view_of_player_board,
+				);
+			}
 		}
-		.map(|r| r.is_hit())
-		.unwrap_or(false);
 
 		self.turn = match (attacker, hit) {
 			(BoardSide::Player, true) | (BoardSide::Enemy, false) => BoardSide::Player,
@@ -199,10 +339,20 @@ impl AttackPhase {
 			return None;
 		}
 
-		let cell = ai.choose_cell_to_attack(config, |position| {
-			self.player_board.enemy_view_of_cell_state(position)
-		});
-		self.attack(BoardSide::Enemy, cell)
+		let ai_choose_start = Instant::now();
+		let cell = ai.choose_cell_to_attack(config, &self.enemy_board_view_of_player_board);
+		let ai_choose_duration = Instant::now() - ai_choose_start;
+		debug!(
+			Game,
+			"AI took {ai_choose_duration:?} to choose cell to attack"
+		);
+
+		self.attack(
+			BoardSide::Enemy,
+			cell,
+			#[cfg(any(feature = "debug", debug_assertions))]
+			config,
+		)
 	}
 
 	pub fn get_title(&self) -> String {

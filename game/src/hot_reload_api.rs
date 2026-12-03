@@ -56,6 +56,25 @@ pub unsafe fn sphynx_engine_game_egui_render(game: *mut Game, ctx: &egui::Contex
 	crate::game_egui_render(game, ctx);
 }
 
+#[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
+pub unsafe fn sphynx_engine_game_debug_egui_render(game: *mut Game, ui: &mut egui::Ui) {
+	#[cfg(any(feature = "debug", debug_assertions))]
+	{
+		if game.is_null() {
+			return;
+		}
+
+		let game = unsafe { &mut *game };
+
+		crate::game_debug_egui_render(game, ui);
+	}
+	#[cfg(not(any(feature = "debug", debug_assertions)))]
+	{
+		let _ = game;
+		let _ = ui;
+	}
+}
+
 /// gets run before hot-reloading
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
 pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame {

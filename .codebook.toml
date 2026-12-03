@@ -33,6 +33,7 @@ words = [
 	"fov",
 	"fullscreening",
 	"ggx",
+	"heatmap",
 	"hecs",
 	"hennig",
 	"hotreload",

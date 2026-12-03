@@ -36,6 +36,14 @@ impl GamePhase {
 		}
 	}
 
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		match &game_screen.phase {
+			Self::Placement(_) => placement::PlacementPhase::debug_egui_render(game_screen, ui),
+			Self::Attack(_) => attack::AttackPhase::debug_egui_render(game_screen, ui),
+		}
+	}
+
 	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut Ui) {
 		if let GamePhase::Placement(_) = &game_screen.phase {
 			PlacementPhase::anchored_egui_render(game_screen, ui);

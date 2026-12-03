@@ -246,12 +246,6 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 			(self.game_api.render)(self.game_ptr, renderer);
 		}
 
-		#[cfg(any(debug_assertions, feature = "debug"))]
-		let (world_ptr, component_types) = (
-			unsafe { (self.game_api.get_hecs_world)(self.game_ptr) },
-			(self.game_api.get_component_types)(),
-		);
-
 		renderer.update(delta_time, |ctx| {
 			#[cfg(any(debug_assertions, feature = "debug"))]
 			{
@@ -260,13 +254,16 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 					delta_time,
 					(self.game_api.version)(),
 					&mut self.show_inspector,
+					|ui| unsafe { (self.game_api.debug_egui_render)(self.game_ptr, ui) },
 				);
+
+				let world_ptr = unsafe { (self.game_api.get_hecs_world)(self.game_ptr) };
 
 				if self.show_inspector && !world_ptr.is_null() {
 					sphynx_egui::entity_inspector(
 						ctx,
 						unsafe { &mut *world_ptr },
-						&component_types,
+						&(self.game_api.get_component_types)(),
 						&mut self.inspector_state,
 					);
 				}

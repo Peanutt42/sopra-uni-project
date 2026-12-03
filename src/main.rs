@@ -13,6 +13,7 @@ fn main() -> Result<(), EngineError> {
 		update: game_lib::sphynx_engine_game_update,
 		render: game_lib::sphynx_engine_game_render,
 		egui_render: game_lib::sphynx_engine_game_egui_render,
+		debug_egui_render: game_lib::sphynx_engine_game_debug_egui_render,
 		serialize: game_lib::sphynx_engine_game_serialize,
 		deserialize: game_lib::sphynx_engine_game_deserialize,
 		version: game_lib::sphynx_engine_game_version,

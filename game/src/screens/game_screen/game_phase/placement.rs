@@ -1,3 +1,5 @@
+#[cfg(any(feature = "debug", debug_assertions))]
+use crate::ai::place_ships_randomly;
 use crate::{
 	AIStrategy, BoardState, Config, FieldSize, Game, Orientation, Position, Ship, ShipType,
 	board_layout::{BoardLayout, BoardSide, TRAY_ROW_DEPTH, TRAY_SLOT_WIDTH},
@@ -12,16 +14,6 @@ use crate::{
 use egui::{Context, Key, PointerButton, Rect, Ui};
 use serde::{Deserialize, Serialize};
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlacementPhase {
-	player_board: BoardState,
-	drag_state: Option<DragState>,
-	#[serde(default)]
-	preview: Option<DragPreview>,
-	#[serde(default)]
-	confirm_attack: bool,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DragState {
@@ -53,6 +45,15 @@ pub struct DragPreview {
 	pub orientation: Orientation,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlacementPhase {
+	player_board: BoardState,
+	drag_state: Option<DragState>,
+	#[serde(default)]
+	preview: Option<DragPreview>,
+	#[serde(default)]
+	confirm_attack: bool,
+}
 impl PlacementPhase {
 	pub fn new(field_size: FieldSize) -> Self {
 		Self {
@@ -75,10 +76,6 @@ impl PlacementPhase {
 		} else {
 			None
 		};
-		let unplaced: Vec<_> = instances
-			.iter()
-			.filter(|instance| !instance.placed)
-			.collect();
 
 		let mut ship_transforms: Vec<Transform> = Vec::new();
 		for (index, ship) in self.player_board.ships.iter().enumerate() {
@@ -87,6 +84,8 @@ impl PlacementPhase {
 			}
 			ship_transforms.push(ship_transform(ship, BoardSide::Player, &layout, &bounds));
 		}
+
+		let unplaced = instances.iter().filter(|instance| !instance.placed);
 
 		for instance in unplaced {
 			if Some(instance.id) == hidden_instance {
@@ -104,9 +103,11 @@ impl PlacementPhase {
 			let cells = preview
 				.ship_type
 				.occupied_cells(preview.start, preview.orientation);
+			let cells_len = cells.len();
+
 			ship_transforms.push(transform_for(
-				cells_center(&layout, BoardSide::Player, &cells),
-				cells.len(),
+				cells_center(&layout, BoardSide::Player, cells),
+				cells_len,
 				preview.orientation,
 				&bounds,
 			));
@@ -223,8 +224,6 @@ impl PlacementPhase {
 			drag_preview = None;
 		}
 
-		phase.preview = drag_preview.clone();
-
 		board_view::draw(
 			ctx,
 			&projection,
@@ -237,6 +236,20 @@ impl PlacementPhase {
 				show_tray_label: instances.iter().any(|instance| !instance.placed),
 			},
 		);
+
+		phase.preview = drag_preview;
+	}
+
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		let phase = match &mut game_screen.phase {
+			GamePhase::Placement(placement_phase) => placement_phase,
+			_ => return,
+		};
+
+		if ui.button("Place all ships randomly").clicked() {
+			phase.player_board = place_ships_randomly(&game_screen.config);
+		}
 	}
 
 	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut Ui) {
@@ -274,18 +287,18 @@ pub fn ship_inventory(config: &Config, board: &BoardState) -> Vec<ShipInstance> 
 	let mut instances = Vec::new();
 	let mut next_id = 0;
 
-	for ship_config in config.normalized_ships() {
+	for (&ship_type, &amount) in config.ship_amounts.iter() {
 		let placed = board
 			.ships
 			.iter()
-			.filter(|ship| ship.ship_type() == ship_config.ship_type)
+			.filter(|ship| ship.ship_type() == ship_type)
 			.count()
-			.min(ship_config.amount.get());
+			.min(amount);
 
-		for occurrence in 0..ship_config.amount.get() {
+		for occurrence in 0..amount {
 			instances.push(ShipInstance {
 				id: next_id,
-				ship_type: ship_config.ship_type,
+				ship_type,
 				placed: occurrence < placed,
 			});
 			next_id += 1;
@@ -321,7 +334,7 @@ pub fn update_input(
 	let Some(cell) = hovered_cell else {
 		return;
 	};
-	let Some((ship_index, grab_index)) = board.ship_at(cell) else {
+	let Some((ship_index, grab_index)) = board.get_ship_index_and_grab_index_at(cell) else {
 		return;
 	};
 
@@ -355,7 +368,7 @@ fn rotate_ship(
 	let Some(cell) = hovered_cell else {
 		return;
 	};
-	let Some((ship_index, grab_index)) = board.ship_at(cell) else {
+	let Some((ship_index, grab_index)) = board.get_ship_index_and_grab_index_at(cell) else {
 		return;
 	};
 
@@ -387,7 +400,7 @@ pub fn preview(
 	let state = state.as_ref()?;
 	let pointer = hovered_cell?;
 
-	let (ship_type, orientation, grab_index, ignore_ship) = match state {
+	let (ship_type, orientation, grab_index, ignore_ship_index) = match state {
 		DragState::New {
 			instance_id,
 			orientation,
@@ -414,9 +427,13 @@ pub fn preview(
 	};
 
 	let start = start_for_pointer(pointer, orientation, grab_index);
-	let cells = ship_type.occupied_cells(start, orientation);
-	let overlap_cells = board.blocking_cells(&cells, ignore_ship);
-	let valid = overlap_cells.is_empty() && cells.iter().all(|cell| board.in_bounds(*cell));
+	let cells = ship_type
+		.occupied_cells(start, orientation)
+		.collect::<Vec<_>>();
+	let overlap_cells = board
+		.get_cell_overlap(cells.iter().copied(), ignore_ship_index)
+		.collect::<Vec<_>>();
+	let valid = overlap_cells.is_empty() && cells.iter().all(|&cell| board.in_bounds(cell));
 
 	Some(DragPreview {
 		start,
