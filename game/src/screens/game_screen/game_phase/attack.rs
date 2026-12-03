@@ -1,5 +1,5 @@
 use crate::{
-	AIStrategy, AttackResult, BoardState, CellState, Config, EnemyBoardView, Game, Position,
+	AIStrategy, AttackOutcome, BoardState, CellState, Config, EnemyBoardView, Game, Position,
 	board_layout::{BoardLayout, BoardSide},
 	rendering::ship_render::ship_transform,
 	screens::{
@@ -46,13 +46,13 @@ impl AttackPhase {
 		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
 
 	pub fn new(player_board: BoardState, enemy_board: BoardState) -> Self {
-		let field_size = player_board.field_size;
-		assert_eq!(field_size, enemy_board.field_size);
+		let board_size = player_board.board_size;
+		assert_eq!(board_size, enemy_board.board_size);
 
 		Self {
 			player_board,
 			enemy_board,
-			enemy_board_view_of_player_board: EnemyBoardView::new(field_size),
+			enemy_board_view_of_player_board: EnemyBoardView::new(board_size),
 			turn: BoardSide::Player, // TODO: maybe randomize this?
 			ai_timeout: None,
 			#[cfg(any(feature = "debug", debug_assertions))]
@@ -66,7 +66,7 @@ impl AttackPhase {
 
 	pub fn render(&self, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.field_size, false);
+		let layout = BoardLayout::new(self.player_board.board_size, false);
 
 		let ship_transforms = self
 			.player_board
@@ -125,7 +125,7 @@ impl AttackPhase {
 		};
 
 		let projection = BoardProjection::new(camera, ctx.viewport_rect());
-		let layout = BoardLayout::new(attack_phase.player_board.field_size, false);
+		let layout = BoardLayout::new(attack_phase.player_board.board_size, false);
 
 		let can_attack = attack_phase.turn == BoardSide::Player && game_result.is_none();
 		let hovered = if can_attack {
@@ -293,9 +293,9 @@ impl AttackPhase {
 				if cell_state != CellState::SunkenShip {
 					sunken_ship = None;
 				}
-				AttackResult::Hit { sunken_ship }
+				AttackOutcome::Hit { sunken_ship }
 			} else {
-				AttackResult::Water
+				AttackOutcome::Water
 			};
 			self.enemy_board_view_of_player_board
 				.add_attack_result(cell, attack_result);
@@ -333,7 +333,7 @@ impl AttackPhase {
 	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artificial delay)
 	#[must_use]
 	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
-		let cell_count = self.player_board.field_size.x * self.player_board.field_size.y;
+		let cell_count = self.player_board.board_size.x * self.player_board.board_size.y;
 		if self.player_board.attacked_cells.len() >= cell_count {
 			self.turn = BoardSide::Player;
 			return None;

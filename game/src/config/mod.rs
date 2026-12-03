@@ -18,16 +18,16 @@ use native::{load, save};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SavedConfigFormat {
 	pub server: WSServerConfig,
-	pub board: FieldSize,
+	pub board: BoardSize,
 	pub ships: Vec<ShipConfig>,
 	#[serde(rename = "lightningEvent")]
 	pub lightning_event: LightningEventConfig,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
 	pub server: WSServerConfig,
-	pub board: FieldSize,
+	pub board: BoardSize,
 	pub ship_amounts: HashMap<ShipType, usize>,
 	#[serde(rename = "lightningEvent")]
 	pub lightning_event: LightningEventConfig,
@@ -36,7 +36,7 @@ impl Default for Config {
 	fn default() -> Self {
 		Self {
 			server: WSServerConfig::default(),
-			board: FieldSize::default(),
+			board: BoardSize::default(),
 			ship_amounts: [
 				(ShipType::Explorer, 3),
 				(ShipType::Cruiser, 2),
@@ -66,6 +66,7 @@ impl From<SavedConfigFormat> for Config {
 impl Config {
 	pub fn load_from_json(json: &str) -> Result<Self, LoadConfigError> {
 		let config: SavedConfigFormat = serde_json::from_str(json)?;
+
 		Ok(Self::validate(config)?)
 	}
 
@@ -92,6 +93,8 @@ impl Config {
 	}
 
 	/// returns whether the configuration can be played with
+	// TODO: also check if there exists at least one possible valid placement using backtracking, if
+	// the simple checks both fail
 	fn validate(config: SavedConfigFormat) -> Result<Self, ConfigValidationError> {
 		let mut ship_amounts = HashMap::new();
 		for ship_config in config.ships {
@@ -111,8 +114,7 @@ impl Config {
 		if max_ship_length > config.board.x.max(config.board.y) {
 			return Err(ConfigValidationError::ShipDoesNotFit {
 				cell_count: max_ship_length,
-				board_x: config.board.x,
-				board_y: config.board.y,
+				board_size: config.board,
 			});
 		}
 
@@ -152,11 +154,10 @@ pub enum LoadConfigError {
 pub enum ConfigValidationError {
 	#[error("the board must have at least one cell in each direction")]
 	EmptyBoard,
-	#[error("a ship occupying {cell_count} cells does not fit on a {board_x}x{board_y} board")]
+	#[error("a ship occupying {cell_count} cells does not fit on a {board_size} board")]
 	ShipDoesNotFit {
 		cell_count: usize,
-		board_x: usize,
-		board_y: usize,
+		board_size: BoardSize,
 	},
 	#[error(
 		"there are only {total_field_cell_count} cells on the board but all ships occupy {total_ship_cell_count} cells in total"
@@ -167,7 +168,7 @@ pub enum ConfigValidationError {
 	},
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WSServerConfig {
 	// TODO: parse dont validate: String -> URL
 	/// None -> disabled
@@ -181,7 +182,7 @@ pub struct ShipConfig {
 	pub amount: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightningEventConfig {
 	pub enabled: bool,
 	/// first round is 0
@@ -198,17 +199,25 @@ impl Default for LightningEventConfig {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct FieldSize {
+pub struct BoardSize {
 	pub x: usize,
 	pub y: usize,
 }
-impl Default for FieldSize {
+impl Default for BoardSize {
 	fn default() -> Self {
 		Self { x: 10, y: 5 }
 	}
 }
-impl FieldSize {
+impl BoardSize {
+	pub fn new(x: usize, y: usize) -> Self {
+		Self { x, y }
+	}
 	pub fn in_bounds(&self, position: Position) -> bool {
 		(0..self.x as i32).contains(&position.x) && (0..self.y as i32).contains(&position.y)
+	}
+}
+impl std::fmt::Display for BoardSize {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		write!(f, "{}x{}", self.x, self.y)
 	}
 }

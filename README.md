@@ -90,6 +90,14 @@ How to run checks/tests on entire project: (both clippy warnings and tests, both
 nix flake check
 ```
 
+To run just the tests:
+
+```bash
+cargo test --all
+# or for every feature combination
+just test-dev-all
+```
+
 How to run typo checking standalone (already runs in `nix flake check`):
 
 ```bash

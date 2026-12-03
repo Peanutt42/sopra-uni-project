@@ -22,13 +22,18 @@ mod camera_controller;
 pub use camera_controller::CameraController;
 
 mod config;
-pub use config::{Config, FieldSize, ShipConfig};
+pub use config::{
+	BoardSize, Config, ConfigValidationError, LightningEventConfig, LoadConfigError, ShipConfig,
+	WSServerConfig,
+};
 
 mod ship;
 pub use ship::{Orientation, Position, Ship, ShipType};
 
 mod board_state;
-pub use board_state::{AttackResult, BoardState, CellState, EnemyBoardView, EnemyCellView};
+pub use board_state::{
+	AttackError, AttackOutcome, BoardState, CellState, EnemyBoardView, EnemyCellView,
+};
 
 mod ai;
 pub use ai::{AIStrategy, ComplexAIStrategy, DummyAIStrategy};
