@@ -1,5 +1,9 @@
 use crate::{BoardSize, Position};
 use cgmath::Vector3;
+use rand::{
+	Rng, RngExt,
+	distr::{Distribution, StandardUniform},
+};
 use serde::{Deserialize, Serialize};
 
 pub const CELL_SIZE: f32 = 2.0;
@@ -15,6 +19,15 @@ pub const TRAY_GAP: f32 = 2.5;
 pub enum BoardSide {
 	Player,
 	Enemy,
+}
+impl Distribution<BoardSide> for StandardUniform {
+	fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> BoardSide {
+		if rng.random::<bool>() {
+			BoardSide::Player
+		} else {
+			BoardSide::Enemy
+		}
+	}
 }
 
 /// World-space rectangle (on the board plane) that has to be visible on screen.

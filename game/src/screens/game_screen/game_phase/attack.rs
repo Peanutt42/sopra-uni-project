@@ -10,6 +10,7 @@ use crate::{
 	},
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use sphynx_logging::debug;
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
@@ -49,11 +50,14 @@ impl AttackPhase {
 		let board_size = player_board.board_size;
 		assert_eq!(board_size, enemy_board.board_size);
 
+		let starting_side = rand::rng().random::<BoardSide>();
+		debug!(Game, "{starting_side:?} is starting first");
+
 		Self {
 			player_board,
 			enemy_board,
 			enemy_board_view_of_player_board: EnemyBoardView::new(board_size),
-			turn: BoardSide::Player, // TODO: maybe randomize this?
+			turn: starting_side,
 			ai_timeout: None,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			debug_info: DebugInfo {
