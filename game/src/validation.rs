@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::{BoardSize, BoardState, Config, Position, Ship, ShipType};
+use crate::{BoardSize, BoardState, Config, Orientation, Position, Ship, ShipType};
 
 #[derive(Debug, Clone, Error)]
 pub enum PlacementViolation {
@@ -96,4 +96,91 @@ pub fn validate_ship_placement(
 	}
 
 	Ok(board_state)
+}
+
+/// tries to place all given ships on the board (in addition to ships already on it)
+pub fn does_there_exists_any_possible_valid_placement(
+	board_size: BoardSize,
+	mut ship_types: Vec<ShipType>,
+) -> bool {
+	// place larges ships first as they are the hardest to find a place for because they have the
+	// fewest possible placements
+	ship_types.sort_by_key(|t| std::cmp::Reverse(t.cell_count()));
+
+	let mut board = BoardState::new(board_size);
+
+	try_ship_placements_with_backtrack(&mut board, &ship_types, None)
+}
+
+/// a ShipSlot is a position + orientation combination a ship can be in.
+/// Ord first compares cell_index, then orientation
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct ShipSlot {
+	cell_index: usize,
+	orientation: Orientation,
+}
+impl ShipSlot {
+	fn start(self, size: BoardSize) -> Position {
+		Position::new(
+			(self.cell_index / size.y) as i32,
+			(self.cell_index % size.y) as i32,
+		)
+	}
+	fn all_slots(size: BoardSize) -> impl Iterator<Item = ShipSlot> {
+		(0..size.x * size.y).flat_map(|cell_index| {
+			// CW180/CW270 cover the same cells as Normal/CW90 assuming all ships are symmetric
+			// TODO(once we have asymmetric ships): add checks if remaining ships have any
+			// asymmetric ones
+			[Orientation::Normal, Orientation::CW90].map(|orientation| ShipSlot {
+				cell_index,
+				orientation,
+			})
+		})
+	}
+}
+
+/// `ships` should be sorted descending by cell count, can and very likely will contain
+/// duplicates. returns whether there exists a valid ship placement on `board` including the ships
+/// already on `board`.
+fn try_ship_placements_with_backtrack(
+	board: &mut BoardState,
+	ships: &[ShipType],
+	after_slot: Option<ShipSlot>,
+) -> bool {
+	let Some((&ship_type, rest)) = ships.split_first() else {
+		return true; // nothing left to place -> found a valid placement with all ships placed!
+	};
+
+	let size = board.board_size;
+
+	let candidates =
+		ShipSlot::all_slots(size).skip_while(|&slot| after_slot.is_some_and(|after| slot <= after));
+
+	for slot in candidates {
+		let orientation = slot.orientation;
+
+		// orientation does not matter on a 1x1 ship
+		if ship_type.cell_count() == 1 && orientation != Orientation::Normal {
+			continue;
+		}
+
+		let start_cell = slot.start(size);
+		if !board.can_place(ship_type, start_cell, orientation, None) {
+			continue;
+		}
+
+		board
+			.ships
+			.push(Ship::new(ship_type, start_cell, orientation));
+
+		// identical ships are interchangeable: the next one must use a later slot
+		let next_after = (rest.first() == Some(&ship_type)).then_some(slot);
+		if try_ship_placements_with_backtrack(board, rest, next_after) {
+			return true;
+		}
+
+		board.ships.pop(); // undo and try the next slot
+	}
+
+	false
 }

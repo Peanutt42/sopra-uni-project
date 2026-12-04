@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use rand::{
 	Rng, RngExt,
 	distr::{Distribution, StandardUniform},
@@ -13,6 +15,8 @@ pub enum ShipType {
 	Cruiser,
 	#[serde(rename = "MOTHERSHIP")]
 	Mothership,
+	#[serde(rename = "CUSTOM_LENGTH")]
+	CustomLength(NonZeroUsize),
 }
 impl std::fmt::Display for ShipType {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -20,13 +24,12 @@ impl std::fmt::Display for ShipType {
 	}
 }
 impl ShipType {
-	pub const ALL: &[Self] = &[Self::Explorer, Self::Cruiser, Self::Mothership];
-
 	pub fn cell_count(&self) -> usize {
 		match self {
 			Self::Explorer => 1,
 			Self::Cruiser => 2,
 			Self::Mothership => 3,
+			Self::CustomLength(length) => length.get(),
 		}
 	}
 
@@ -99,7 +102,7 @@ impl Position {
 	}
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Orientation {
 	#[default]
 	Normal,
@@ -108,7 +111,7 @@ pub enum Orientation {
 	CW270,
 }
 impl Orientation {
-	pub const ALL: &[Self] = &[Self::Normal, Self::CW90, Self::CW180, Self::CW270];
+	pub const ALL: [Self; 4] = [Self::Normal, Self::CW90, Self::CW180, Self::CW270];
 
 	pub fn step(self) -> Position {
 		match self {
