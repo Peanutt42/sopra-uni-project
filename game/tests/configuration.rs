@@ -96,3 +96,23 @@ fn test_load_impossible_configuration() {
 		})
 	));
 }
+
+/// 5x2 board with one 4 length ship and two ships length 3 (mothership).
+/// the width and total cell count checks both dont find any problem
+/// (1*4 + 2*3 = 10 = 5*2 and 3 < 4 < 5), but this is a edge case with no possible valid placement!
+#[test]
+fn test_load_seemingly_possible_impossible_configuration() {
+	let error = Config::load_from_json(include_str!(
+		"seemingly_possible_but_impossible_configuration.json"
+	))
+	.unwrap_err();
+
+	let LoadConfigError::Validation(validation_error) = error else {
+		panic!("should be a validation error, but is {error}");
+	};
+
+	assert_eq!(
+		validation_error,
+		ConfigValidationError::NoPossibleShipPlacement
+	);
+}

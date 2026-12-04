@@ -14,7 +14,9 @@ pub mod rendering;
 use rendering::Assets;
 
 mod validation;
-pub use validation::{PlacementViolation, validate_ship_placement};
+pub use validation::{
+	PlacementViolation, does_there_exists_any_possible_valid_placement, validate_ship_placement,
+};
 
 mod board_layout;
 

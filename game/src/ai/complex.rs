@@ -122,7 +122,7 @@ impl ComplexAIStrategy {
 					continue;
 				};
 
-				for &orientation in Orientation::ALL {
+				for orientation in Orientation::ALL {
 					for start_cell in Self::get_all_possible_ship_start_cells(
 						ship_type,
 						orientation,

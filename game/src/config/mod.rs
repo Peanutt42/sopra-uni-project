@@ -1,7 +1,9 @@
-use crate::{Position, ShipType};
+use crate::{Position, ShipType, does_there_exists_any_possible_valid_placement};
 use serde::{Deserialize, Serialize};
+use sphynx_logging::debug;
 use std::collections::HashMap;
 use thiserror::Error;
+use web_time::Instant;
 
 // loading and saving uses localStorage
 #[cfg(target_arch = "wasm32")]
@@ -127,18 +129,35 @@ impl Config {
 				});
 
 		if total_field_cell_count < total_ship_cell_count {
-			Err(ConfigValidationError::TooSmallFieldSize {
+			return Err(ConfigValidationError::TooSmallFieldSize {
 				total_field_cell_count,
 				total_ship_cell_count,
-			})
-		} else {
-			Ok(Self {
-				server: config.server,
-				board: config.board,
-				lightning_event: config.lightning_event,
-				ship_amounts,
-			})
+			});
 		}
+
+		let backtracking_start = Instant::now();
+		let found_possible_placement = does_there_exists_any_possible_valid_placement(
+			config.board,
+			ship_amounts
+				.iter()
+				.flat_map(|(&ship_type, &amount)| (0..amount).map(move |_| ship_type))
+				.collect::<Vec<_>>(),
+		);
+		debug!(
+			Game,
+			"configuration validation whether a possible placement exists took {:?}",
+			Instant::now() - backtracking_start
+		);
+		if !found_possible_placement {
+			return Err(ConfigValidationError::NoPossibleShipPlacement);
+		}
+
+		Ok(Self {
+			server: config.server,
+			board: config.board,
+			lightning_event: config.lightning_event,
+			ship_amounts,
+		})
 	}
 }
 
@@ -150,7 +169,7 @@ pub enum LoadConfigError {
 	Validation(#[from] ConfigValidationError),
 }
 
-#[derive(Debug, Clone, Copy, Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 pub enum ConfigValidationError {
 	#[error("the board must have at least one cell in each direction")]
 	EmptyBoard,
@@ -166,6 +185,8 @@ pub enum ConfigValidationError {
 		total_field_cell_count: usize,
 		total_ship_cell_count: usize,
 	},
+	#[error("the board does not have enough space to fit all ships in the configuration")]
+	NoPossibleShipPlacement,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
