@@ -259,6 +259,37 @@ impl PlacementPhase {
 		};
 
 		let instances = ship_inventory(&game_screen.config, &phase.player_board);
+		let total_ship_count = instances.len();
+
+		let placed_count = instances.iter().filter(|instance| instance.placed).count();
+
+		let ships_to_place =
+			game_screen
+				.config
+				.ship_amounts
+				.iter()
+				.filter_map(|(&ship_type, &total_amount)| {
+					if total_amount == 0 {
+						return None;
+					}
+
+					let remaining = instances
+						.iter()
+						.filter(|instance| instance.ship_type == ship_type && !instance.placed)
+						.count();
+
+					Some((ship_type, remaining))
+				});
+
+		crate::ui::ship_counts_ui(
+			ui,
+			&format!(
+				"{}/{total_ship_count} ships still need to be placed:",
+				total_ship_count - placed_count
+			),
+			ships_to_place,
+		);
+
 		let ready = all_ships_placed(&instances);
 		if ready && !phase.confirm_attack {
 			ui.add_space(10.0);
@@ -276,10 +307,8 @@ impl PlacementPhase {
 		}
 	}
 
-	pub fn get_title(&self, game_screen: &GameScreen) -> String {
-		let instances = ship_inventory(&game_screen.config, &self.player_board);
-		let placed = instances.iter().filter(|instance| instance.placed).count();
-		format!("Placement phase: {placed}/{} ships placed", instances.len())
+	pub fn get_title(&self, _game_screen: &GameScreen) -> String {
+		"Placement phase".to_string()
 	}
 }
 

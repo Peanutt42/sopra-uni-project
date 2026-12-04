@@ -18,7 +18,7 @@ pub enum PlacementViolation {
 		board_size: BoardSize,
 	},
 	#[error(
-		"wrong amount of ships with type {ship_type:?} (expected {expected_amount}, placed: {placed_amount})"
+		"wrong amount of ships with type {ship_type} (expected {expected_amount}, placed: {placed_amount})"
 	)]
 	WrongAmountOfShips {
 		ship_type: ShipType,
