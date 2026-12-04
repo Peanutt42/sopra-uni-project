@@ -1,0 +1,390 @@
+use crate::{
+	AIStrategy, AttackOutcome, BoardState, CellState, Config, EnemyBoardView, Game, Position,
+	board_layout::{BoardLayout, BoardSide},
+	rendering::ship_render::ship_transform,
+	screens::{
+		GameScreen,
+		end_screen::GameResult,
+		game_phase::GamePhase,
+		game_screen::board_view::{self, BoardProjection, ViewState},
+	},
+};
+use egui::{Color32, Context, LayerId, PointerButton, Stroke};
+use rand::RngExt;
+use serde::{Deserialize, Serialize};
+use sphynx_logging::debug;
+use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
+use web_time::{Duration, Instant};
+
+const AI_THINK_DELAY: Duration = Duration::from_secs(1);
+
+#[cfg(any(feature = "debug", debug_assertions))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct DebugInfo {
+	cheat_show_enemy_ships: bool,
+	show_ai_heatmap: bool,
+	ai_heatmap: Vec<Vec<usize>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AttackPhase {
+	player_board: BoardState,
+	enemy_board: BoardState,
+	enemy_board_view_of_player_board: EnemyBoardView,
+	turn: BoardSide,
+	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
+	/// artificial)
+	#[serde(skip)]
+	ai_timeout: Option<Instant>,
+	#[cfg(any(feature = "debug", debug_assertions))]
+	debug_info: DebugInfo,
+}
+
+impl AttackPhase {
+	pub const CELL_COLOR_SUNK: egui::Color32 =
+		Color32::from_rgba_unmultiplied_const(230, 60, 60, 170);
+	pub const CELL_COLOR_HIT: egui::Color32 =
+		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
+
+	pub fn new(player_board: BoardState, enemy_board: BoardState) -> Self {
+		let board_size = player_board.board_size;
+		assert_eq!(board_size, enemy_board.board_size);
+
+		let starting_side = rand::rng().random::<BoardSide>();
+		debug!(Game, "{starting_side:?} is starting first");
+
+		Self {
+			player_board,
+			enemy_board,
+			enemy_board_view_of_player_board: EnemyBoardView::new(board_size),
+			turn: starting_side,
+			ai_timeout: None,
+			#[cfg(any(feature = "debug", debug_assertions))]
+			debug_info: DebugInfo {
+				cheat_show_enemy_ships: false,
+				show_ai_heatmap: false,
+				ai_heatmap: Vec::new(),
+			},
+		}
+	}
+
+	pub fn render(&self, renderer: &mut Renderer, game: &Game) {
+		let bounds = game.assets.ship_bounds;
+		let layout = BoardLayout::new(self.player_board.board_size, false);
+
+		let ship_transforms = self
+			.player_board
+			.ships
+			.iter()
+			.map(|ship| ship_transform(ship, BoardSide::Player, &layout, &bounds))
+			.chain({
+				#[cfg(any(feature = "debug", debug_assertions))]
+				let ships: Box<dyn std::iter::Iterator<Item = &crate::Ship>> =
+					if self.debug_info.cheat_show_enemy_ships {
+						Box::new(self.enemy_board.ships.iter())
+					} else {
+						Box::new(self.enemy_board.get_all_sunken_ships())
+					};
+				#[cfg(not(any(feature = "debug", debug_assertions)))]
+				let ships = self.enemy_board.get_all_sunken_ships();
+				ships.map(|ship| ship_transform(ship, BoardSide::Enemy, &layout, &bounds))
+			})
+			.collect::<Vec<_>>();
+
+		let scene = game.assets;
+		renderer.set_instances(
+			scene.ship_instances,
+			ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+
+		renderer.submit_draw(
+			DrawCommand::new(scene.default_shader, game.assets.ship_mesh)
+				.with_instances(scene.ship_instances)
+				.with_named_bind_group("camera", scene.camera_bind_group)
+				.with_named_bind_group("light", scene.light_bind_group),
+		);
+
+		renderer.gpu_context_mut().set_uniform_fields(
+			scene.light_uniform,
+			&[
+				("position", [0.0, 20.0, 0.0].into()),
+				("color", [0.05, 0.38, 0.5].into()),
+			],
+		);
+	}
+
+	pub fn egui_render(game_screen: &mut GameScreen, ctx: &Context, camera: &Camera) {
+		let GameScreen {
+			phase,
+			config,
+			ai_strategy,
+			game_result,
+			..
+		} = game_screen;
+		let GamePhase::Attack(attack_phase) = phase else {
+			return;
+		};
+
+		let projection = BoardProjection::new(camera, ctx.viewport_rect());
+		let layout = BoardLayout::new(attack_phase.player_board.board_size, false);
+
+		let can_attack = attack_phase.turn == BoardSide::Player && game_result.is_none();
+		let hovered = if can_attack {
+			let hovered = board_view::hovered_cell(ctx, &projection, &layout, BoardSide::Enemy)
+				.filter(|cell| !attack_phase.enemy_board.attacked_cells.contains(cell));
+			if !ctx.egui_wants_pointer_input()
+				&& ctx.input(|input| input.pointer.button_pressed(PointerButton::Primary))
+				&& let Some(cell) = hovered
+			{
+				*game_result = attack_phase.attack(
+					BoardSide::Player,
+					cell,
+					#[cfg(any(feature = "debug", debug_assertions))]
+					config,
+				);
+			}
+			hovered
+		} else {
+			None
+		};
+
+		// artificial ai "thinking" delay
+		if attack_phase.turn == BoardSide::Enemy && game_result.is_none() {
+			if let Some(ai_timeout) = attack_phase.ai_timeout
+				&& Instant::now() >= ai_timeout
+			{
+				attack_phase.ai_timeout = None;
+			}
+
+			if attack_phase.ai_timeout.is_none() {
+				*game_result = attack_phase.run_ai_turn(config, ai_strategy);
+			}
+		}
+
+		// the attack or AI turn might have ended the players turn in this frame
+		let hovered =
+			hovered.filter(|_| attack_phase.turn == BoardSide::Player && game_result.is_none());
+
+		board_view::draw(
+			ctx,
+			&projection,
+			&layout,
+			ViewState {
+				hovered_cell: hovered,
+				preview: None,
+				is_attack_phase: true,
+				can_attack,
+				show_tray_label: false,
+			},
+		);
+
+		let painter = ctx.layer_painter(LayerId::background());
+		for (board, side) in [
+			(&attack_phase.enemy_board, BoardSide::Enemy),
+			(&attack_phase.player_board, BoardSide::Player),
+		] {
+			#[cfg(any(feature = "debug", debug_assertions))]
+			if side == BoardSide::Player && attack_phase.debug_info.show_ai_heatmap {
+				use crate::EnemyCellView;
+				let enemy_board_view = &attack_phase.enemy_board_view_of_player_board;
+
+				let max_score = attack_phase
+					.debug_info
+					.ai_heatmap
+					.iter()
+					.enumerate()
+					.flat_map(|(x, column)| {
+						column.iter().enumerate().filter_map(move |(y, score)| {
+							let cell = Position::new(x as i32, y as i32);
+							if enemy_board_view.get_cell_info(cell) == EnemyCellView::Unknown {
+								Some(*score)
+							} else {
+								None
+							}
+						})
+					})
+					.max()
+					.unwrap_or(0);
+
+				for (x, column) in attack_phase.debug_info.ai_heatmap.iter().enumerate() {
+					for (y, &score) in column.iter().enumerate() {
+						let cell = Position::new(x as i32, y as i32);
+						let color = if board.get_sunken_ship_at(cell).is_some() {
+							Self::CELL_COLOR_SUNK
+						} else {
+							Color32::from_rgba_unmultiplied(
+								0,
+								255,
+								0,
+								((score as f32 / max_score as f32) * 255.0) as u8,
+							)
+						};
+						board_view::draw_cell(
+							&painter,
+							&projection,
+							&layout,
+							side,
+							cell,
+							color,
+							Stroke::NONE,
+						);
+					}
+				}
+				continue;
+			}
+
+			for &cell in &board.attacked_cells {
+				let color = if board.get_sunken_ship_at(cell).is_some() {
+					Self::CELL_COLOR_SUNK
+				} else {
+					Self::CELL_COLOR_HIT
+				};
+				board_view::draw_cell(
+					&painter,
+					&projection,
+					&layout,
+					side,
+					cell,
+					color,
+					Stroke::NONE,
+				);
+			}
+		}
+	}
+
+	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		let GamePhase::Attack(attack_phase) = &game_screen.phase else {
+			return;
+		};
+
+		crate::ui::remaining_ships_ui(
+			ui,
+			"Your remaining ships:",
+			&game_screen.config,
+			&attack_phase.player_board,
+		);
+
+		ui.add_space(10.0);
+
+		crate::ui::remaining_ships_ui(
+			ui,
+			"Enemy's remaining ships:",
+			&game_screen.config,
+			&attack_phase.enemy_board,
+		);
+	}
+
+	#[cfg(any(feature = "debug", debug_assertions))]
+	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
+			return;
+		};
+
+		ui.checkbox(
+			&mut attack_phase.debug_info.cheat_show_enemy_ships,
+			"Cheat show enemy ships",
+		);
+		ui.checkbox(
+			&mut attack_phase.debug_info.show_ai_heatmap,
+			"Debug show AI heatmap",
+		);
+	}
+
+	/// carries out a attack from attacker side on cell.
+	/// callers are responsible to guarantee that cell is a valid attack cell
+	/// (function panics at invalid cell, player ui and ai algorithm should guarantee valid attack cells)
+	#[must_use]
+	fn attack(
+		&mut self,
+		attacker: BoardSide,
+		cell: Position,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
+	) -> Option<GameResult> {
+		let board_being_attacked = match attacker {
+			BoardSide::Player => &mut self.enemy_board,
+			BoardSide::Enemy => &mut self.player_board,
+		};
+		let cell_state = board_being_attacked
+			.attack(cell)
+			.expect("invalid attack was performed (out-of-bounds or already attacked)");
+		let hit = cell_state.is_hit();
+
+		if attacker == BoardSide::Enemy {
+			// cell_state is Err if attack was invalid (position out of bounds or already attacked)
+			let attack_result = if hit {
+				let mut sunken_ship = self.player_board.get_sunken_ship_at(cell).cloned();
+				if cell_state != CellState::SunkenShip {
+					sunken_ship = None;
+				}
+				AttackOutcome::Hit { sunken_ship }
+			} else {
+				AttackOutcome::Water
+			};
+			self.enemy_board_view_of_player_board
+				.add_attack_result(cell, attack_result);
+
+			#[cfg(any(feature = "debug", debug_assertions))]
+			{
+				use crate::ComplexAIStrategy;
+
+				self.debug_info.ai_heatmap = ComplexAIStrategy::build_heatmap(
+					config,
+					&self.enemy_board_view_of_player_board,
+				);
+			}
+		}
+
+		self.turn = match (attacker, hit) {
+			(BoardSide::Player, true) | (BoardSide::Enemy, false) => BoardSide::Player,
+			_ => BoardSide::Enemy,
+		};
+
+		if self.turn == BoardSide::Enemy {
+			self.ai_timeout = Some(Instant::now() + AI_THINK_DELAY);
+		}
+
+		if hit {
+			if self.enemy_board.all_ships_sunk() {
+				return Some(GameResult::PlayerWon);
+			} else if self.player_board.all_ships_sunk() {
+				return Some(GameResult::AIWon);
+			}
+		}
+		None
+	}
+
+	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artificial delay)
+	#[must_use]
+	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
+		let cell_count = self.player_board.board_size.x * self.player_board.board_size.y;
+		if self.player_board.attacked_cells.len() >= cell_count {
+			self.turn = BoardSide::Player;
+			return None;
+		}
+
+		let ai_choose_start = Instant::now();
+		let cell = ai.choose_cell_to_attack(config, &self.enemy_board_view_of_player_board);
+		let ai_choose_duration = Instant::now() - ai_choose_start;
+		debug!(
+			Game,
+			"AI took {ai_choose_duration:?} to choose cell to attack"
+		);
+
+		self.attack(
+			BoardSide::Enemy,
+			cell,
+			#[cfg(any(feature = "debug", debug_assertions))]
+			config,
+		)
+	}
+
+	pub fn get_title(&self) -> String {
+		match self.turn {
+			BoardSide::Player => "Attack phase: your turn".to_string(),
+			BoardSide::Enemy => "Attack phase: enemy turn".to_string(),
+		}
+	}
+}

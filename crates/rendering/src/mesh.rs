@@ -7,11 +7,12 @@ use wgpu::{
 	util::{BufferInitDescriptor, DeviceExt},
 };
 
-/// stores the wgpu buffers storing the 3D Model GPU buffer
+/// stores the wgpu buffers storing the 3D Model gpu buffer
 pub struct Mesh {
 	vertex_buffer: Buffer,
 	vertex_count: u32,
-	index_buffer: Option<Buffer>,
+	/// index buffer + index count
+	index_buffer: Option<(Buffer, u32)>,
 }
 
 impl Mesh {
@@ -40,12 +41,14 @@ impl Mesh {
 			usage: BufferUsages::VERTEX,
 		});
 
-		let index_buffer = indices.map(|indicies| {
-			device.create_buffer_init(&BufferInitDescriptor {
+		let index_buffer = indices.map(|indices| {
+			let buffer = device.create_buffer_init(&BufferInitDescriptor {
 				label: Some("Index Buffer"),
-				contents: bytemuck::cast_slice(indicies),
+				contents: bytemuck::cast_slice(indices),
 				usage: BufferUsages::INDEX,
-			})
+			});
+			let index_count = indices.len() as u32;
+			(buffer, index_count)
 		});
 
 		Self {
@@ -58,7 +61,13 @@ impl Mesh {
 	/// draws one instance using bound shader to renderpass
 	pub fn draw<'a>(&'a self, renderpass: &'_ mut RenderPass<'a>) {
 		self.bind(renderpass);
-		renderpass.draw(0..self.vertex_count, 0..1);
+
+		match &self.index_buffer {
+			Some((_index_buffer, index_count)) => {
+				renderpass.draw_indexed(0..(*index_count), 0, 0..1)
+			}
+			None => renderpass.draw(0..self.vertex_count, 0..1),
+		}
 	}
 
 	/// same as [Self::draw] but instanced with [InstanceData]
@@ -69,15 +78,22 @@ impl Mesh {
 	) {
 		self.bind(renderpass);
 		instance_buffer.bind(renderpass);
-		renderpass.draw(
-			0..self.vertex_count,
-			0..instance_buffer.instances.len() as u32,
-		);
+		match &self.index_buffer {
+			Some((_index_buffer, index_count)) => renderpass.draw_indexed(
+				0..(*index_count),
+				0,
+				0..instance_buffer.instances.len() as u32,
+			),
+			None => renderpass.draw(
+				0..self.vertex_count,
+				0..instance_buffer.instances.len() as u32,
+			),
+		}
 	}
 
 	fn bind<'a>(&'a self, renderpass: &'_ mut RenderPass<'a>) {
 		renderpass.set_vertex_buffer(VERTEX_BUFFER_BIND_SLOT, self.vertex_buffer.slice(..));
-		if let Some(index_buffer) = &self.index_buffer {
+		if let Some((index_buffer, _index_count)) = &self.index_buffer {
 			renderpass.set_index_buffer(index_buffer.slice(..), IndexFormat::Uint32);
 		}
 	}

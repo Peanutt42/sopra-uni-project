@@ -6,20 +6,34 @@ edition = "2024"
 [lib]
 # was rlib and dylib, but since wasm does not support dylib and we only have a c abi api,
 # we use cdylib instead of dylib, still works the same
-crate-type = ["rlib", "cdylib"]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+cgmath-next = { workspace = true }
+egui = { workspace = true }
 hecs = { workspace = true }
-sphynx_logging = { workspace = true }
-sphynx_hecs_component = { workspace = true }
-sphynx_input = { workspace = true }
-sphynx_rendering = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-egui = { workspace = true }
-cgmath-next = { workspace = true }
+sphynx_hecs_component = { workspace = true }
+sphynx_input = { workspace = true }
+sphynx_logging = { workspace = true }
+sphynx_rendering = { workspace = true }
+thiserror = { workspace = true }
+rand = "0.10"
+# cross-platform time lib (for both native -> std::time re-export, for wasm compatible implementation)
+web-time = "1.1"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+directories = "6.0"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { workspace = true }
+wasm-bindgen = { workspace = true }
+js-sys = { workspace = true }
+# not used directly, only indirectly by rand. needs to use wasm_js feature to work on wasm32
+getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [features]
 default = []
-hot-reload = ["sphynx_rendering/hot-reload"]
 debug = ["sphynx_rendering/debug"]
+hot-reload = ["sphynx_rendering/hot-reload"]

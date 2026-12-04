@@ -36,7 +36,7 @@ pub enum ValueMut<'a> {
 	Enum(EnumValueMut<'a>),
 }
 
-/// Read-only view of a C-style (fieldless) enum.
+/// read-only view of a C-style (fieldless) enum
 #[derive(Clone, Copy, Debug)]
 pub struct EnumValue {
 	pub type_name: &'static str,
@@ -44,7 +44,7 @@ pub struct EnumValue {
 	pub selected: usize,
 }
 
-/// Mutable view of a C-style (fieldless) enum.
+/// mutable view of a C-style (fieldless) enum
 pub struct EnumValueMut<'a> {
 	pub type_name: &'static str,
 	pub variants: &'static [&'static str],
@@ -67,7 +67,7 @@ impl<'a> EnumValueMut<'a> {
 		}
 	}
 
-	/// Selects the variant at `index`. Out-of-range indices are ignored.
+	/// selects the variant at `index` (out-of-range indices are ignored)
 	pub fn set(&mut self, index: usize) {
 		if index != self.selected && index < self.variants.len() {
 			(self.set)(index);
@@ -117,9 +117,9 @@ pub trait Reflect: Any {
 	/// mutable version of [Self::accept]
 	fn accept_mut(&mut self, v: &mut dyn VisitorMut);
 
-	/// Visits only this value's fields, without emitting callbacks for the value
-	/// itself. This is used for top-level components, which are already delimited
-	/// by [`Visitor::begin_component`] / [`Visitor::end_component`].
+	/// visits only this value's fields, without emitting callbacks for the value
+	/// itself. this is used for top-level components, which are already delimited
+	/// by [`Visitor::begin_component`] / [`Visitor::end_component`]
 	fn accept_fields(&self, v: &mut dyn Visitor) {
 		self.accept(v);
 	}

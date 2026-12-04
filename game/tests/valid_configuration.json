@@ -1,0 +1,27 @@
+{
+  "server": {
+    "url": null
+  },
+  "board": {
+    "x": 10,
+    "y": 5
+  },
+  "ships": [
+    {
+      "type": "EXPLORER",
+      "amount": 2
+    },
+    {
+      "type": "CRUISER",
+      "amount": 3
+    },
+    {
+      "type": "MOTHERSHIP",
+      "amount": 4
+    }
+  ],
+  "lightningEvent": {
+    "enabled": false,
+    "startRound": 0
+  }
+}

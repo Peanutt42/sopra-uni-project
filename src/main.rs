@@ -13,6 +13,7 @@ fn main() -> Result<(), EngineError> {
 		update: game_lib::sphynx_engine_game_update,
 		render: game_lib::sphynx_engine_game_render,
 		egui_render: game_lib::sphynx_engine_game_egui_render,
+		debug_egui_render: game_lib::sphynx_engine_game_debug_egui_render,
 		serialize: game_lib::sphynx_engine_game_serialize,
 		deserialize: game_lib::sphynx_engine_game_deserialize,
 		version: game_lib::sphynx_engine_game_version,
@@ -38,7 +39,7 @@ mod game_lib {
 	// needed for the proc-macro magic
 	use game::{Game, SerializedGame};
 	use sphynx_input::Input;
-	use sphynx_rendering::Renderer;
+	use sphynx_rendering::{GpuContext, Renderer};
 
 	hot_functions_from_file!("game/src/hot_reload_api.rs");
 

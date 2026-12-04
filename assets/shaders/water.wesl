@@ -1,6 +1,6 @@
 import sphynx_engine::pcn_vertex::PCN_Vertex;
-import sphynx_engine::camera::Camera;
-import sphynx_engine::light::Light;
+import package::camera::Camera;
+import package::light::Light;
 
 struct VertexOutput {
 	@builtin(position) position: vec4<f32>,
@@ -16,8 +16,11 @@ var<uniform> camera: Camera;
 var<uniform> light: Light;
 
 struct Time {
-	// x is the elapsed time in seconds, rest is padding
-	elapsed: vec4<f32>,
+	elapsed: f32,
+	// uniform struct sizes must be a multiple of 16 bytes
+	_padding0: f32,
+	_padding1: f32,
+	_padding2: f32,
 }
 @group(2) @binding(0)
 var<uniform> time: Time;
@@ -45,7 +48,7 @@ fn wave_normal(position: vec2<f32>, elapsed: f32) -> vec3<f32> {
 
 @vertex
 fn vs_main(vertex: PCN_Vertex) -> VertexOutput {
-	let elapsed = time.elapsed.x;
+	let elapsed = time.elapsed;
 	let horizontal_position = vertex.position.xz;
 	let height = wave_height(horizontal_position, elapsed);
 

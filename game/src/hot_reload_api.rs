@@ -1,15 +1,15 @@
 // engine knows this, no need for many duplicate # Safety docs
 #![allow(clippy::missing_safety_doc)]
 
-use crate::{Game, Screen, SerializedGame};
+use crate::{Config, Game, Screen, SerializedGame};
 use sphynx_input::Input;
 use sphynx_logging::error;
-use sphynx_rendering::Renderer;
+use sphynx_rendering::{GpuContext, Renderer};
 
 /// creates external game structure
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
-pub fn sphynx_engine_game_create() -> *mut Game {
-	Box::into_raw(Box::new(crate::game_create()))
+pub fn sphynx_engine_game_create(gpu_context: &mut GpuContext) -> *mut Game {
+	Box::into_raw(Box::new(crate::game_create(gpu_context)))
 }
 
 /// deletes external game structure
@@ -56,6 +56,25 @@ pub unsafe fn sphynx_engine_game_egui_render(game: *mut Game, ctx: &egui::Contex
 	crate::game_egui_render(game, ctx);
 }
 
+#[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
+pub unsafe fn sphynx_engine_game_debug_egui_render(game: *mut Game, ui: &mut egui::Ui) {
+	#[cfg(any(feature = "debug", debug_assertions))]
+	{
+		if game.is_null() {
+			return;
+		}
+
+		let game = unsafe { &mut *game };
+
+		crate::game_debug_egui_render(game, ui);
+	}
+	#[cfg(not(any(feature = "debug", debug_assertions)))]
+	{
+		let _ = game;
+		let _ = ui;
+	}
+}
+
 /// gets run before hot-reloading
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
 pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame {
@@ -76,8 +95,7 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 			spawn_counter: game.spawn_counter,
 			world_snapshot,
 			serialized_screen,
-			camera: game.camera.clone(),
-			camera_controller: game.camera_controller,
+			assets: game.assets,
 		},
 		Err(err) => {
 			panic!("[GAME] failed to serialize world before reload: {err}");
@@ -87,7 +105,10 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 
 /// gets run after hot-reloading, restoring the state before the hot-reload
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
-pub fn sphynx_engine_game_deserialize(serialized_game: SerializedGame) -> *mut Game {
+pub fn sphynx_engine_game_deserialize(
+	serialized_game: SerializedGame,
+	_gpu_context: &mut GpuContext,
+) -> *mut Game {
 	let screen = match serde_json::from_value(serialized_game.serialized_screen) {
 		Ok(screen) => screen,
 		Err(e) => {
@@ -96,33 +117,37 @@ pub fn sphynx_engine_game_deserialize(serialized_game: SerializedGame) -> *mut G
 				"failed to deserialize game state from before hot reloading, \
 					creating default StartScreen from scratch: {e}"
 			);
-			Screen::default()
+			let config = Config::load();
+			Screen::create_default(config)
 		}
 	};
 
-	let game =
+	let world =
 		match sphynx_hecs_component::serialization::deserialize(serialized_game.world_snapshot) {
-			Ok(world) => Game {
-				world,
-				spawn_counter: serialized_game.spawn_counter,
-				screen,
-				camera: serialized_game.camera,
-				camera_controller: serialized_game.camera_controller,
-			},
+			Ok(world) => world,
 			Err(e) => {
 				error!(
 					Game,
 					"failed to deserialize game snapshot from before hot reloading, \
-					recreating game from scratch: {e}"
+					starting with an empty world: {e}"
 				);
-				crate::game_create()
+				hecs::World::new()
 			}
 		};
+
+	let game = Game {
+		world,
+		spawn_counter: serialized_game.spawn_counter,
+		screen,
+		// the mesh lives in the engine registry, so the handle survives the
+		// game library being unloaded and reloaded
+		assets: serialized_game.assets,
+	};
 
 	Box::into_raw(Box::new(game))
 }
 
-/// simply for verifying if the hot-reload was successfull
+/// simply for verifying if the hot-reload was successful
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
 pub fn sphynx_engine_game_version() -> u64 {
 	crate::VERSION

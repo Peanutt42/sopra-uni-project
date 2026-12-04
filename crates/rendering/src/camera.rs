@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use wgpu::SurfaceConfiguration;
 
 /// represents the game's camera view
-/// TOOD: add roll
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// TODO: add roll
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Camera {
 	pub position: Point3<f32>,
 	pub yaw: Rad<f32>,
@@ -39,6 +39,16 @@ impl Camera {
 		}
 	}
 
+	/// cgmath's projections use the OpenGL -1..1 depth range, WebGPU expects 0..1.
+	/// Multiplied into clip space after the projection, this maps near -> 0 and
+	/// far -> 1 for both perspective and orthographic cameras.
+	const OPENGL_TO_WEBGPU_DEPTH: Matrix4<f32> = Matrix4::new(
+		1.0, 0.0, 0.0, 0.0, //
+		0.0, 1.0, 0.0, 0.0, //
+		0.0, 0.0, 0.5, 0.0, //
+		0.0, 0.0, 0.5, 1.0, //
+	);
+
 	/// combines projection and view matrix (look-at-matrix)
 	pub fn get_projection_view_matrix(&self, aspect: f32) -> Matrix4<f32> {
 		let proj = perspective(Deg(self.fov), aspect, self.z_near, self.z_far);
@@ -49,17 +59,17 @@ impl Camera {
 			self.get_up_direction(),
 		);
 
-		proj * view
+		Self::OPENGL_TO_WEBGPU_DEPTH * proj * view
 	}
 
 	/// aspect ratio with safe fallback to 16/9 on invalid width/height (for ex. when window is
 	/// minimized)
 	pub fn get_aspect(width: f32, height: f32) -> f32 {
 		let aspect = width / height;
-		if aspect.is_nan() || aspect == 0.0 {
-			16.0 / 9.0
-		} else {
+		if aspect.is_finite() && aspect > 0.0 {
 			aspect
+		} else {
+			16.0 / 9.0
 		}
 	}
 
@@ -78,9 +88,14 @@ impl Camera {
 	}
 
 	pub fn get_right_direction(&self) -> Vector3<f32> {
-		self.get_forward_direction()
-			.cross(Self::WORLD_UP)
-			.normalize()
+		let forward = self.get_forward_direction();
+
+		// looking straight down/up makes the cross product with WORLD_UP degenerate
+		if forward.y.abs() > 0.999 {
+			return Vector3::new(1.0, 0.0, 0.0);
+		}
+
+		forward.cross(Self::WORLD_UP).normalize()
 	}
 
 	pub fn get_up_direction(&self) -> Vector3<f32> {

@@ -37,7 +37,7 @@ impl RendererInit {
 
 		wasm_bindgen_futures::spawn_local(async move {
 			*task_result.borrow_mut() = Some(Renderer::new(Arc::clone(&task_window), vsync).await);
-			// Wake the event loop so it can install the renderer.
+			// wake the event loop so it can install the renderer
 			task_window.request_redraw();
 		});
 

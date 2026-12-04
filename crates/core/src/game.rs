@@ -1,17 +1,19 @@
 use sphynx_input::Input;
-use sphynx_rendering::Renderer;
+use sphynx_rendering::{GpuContext, Renderer};
 
-/// vtable of function ptrs for interacting with the game library without linking to the games
-/// functions directly in order to support hot-reloading the game library.
+/// vtable of function pointers for interacting with the game library without linking to the games
+/// functions directly in order to support hot-reloading the game library
 pub struct GameApi<Game, SerializedGame> {
-	pub create: fn() -> *mut Game,
+	/// `gpu` is mutable so the game can create/register its own gpu resources
+	pub create: fn(gpu_context: &mut GpuContext) -> *mut Game,
 	pub destroy: unsafe fn(game: *mut Game),
 	/// returns whether the game engine should continue running or shutdown
 	pub update: unsafe fn(game: *mut Game, input: &Input, dt: f32, frame: u64) -> bool,
 	pub render: unsafe fn(game: *const Game, renderer: &mut Renderer),
 	pub egui_render: unsafe fn(game: *mut Game, ctx: &egui::Context),
+	pub debug_egui_render: unsafe fn(game: *mut Game, ui: &mut egui::Ui),
 	pub serialize: unsafe fn(game: *const Game) -> SerializedGame,
-	pub deserialize: fn(serialized_game: SerializedGame) -> *mut Game,
+	pub deserialize: fn(serialized_game: SerializedGame, gpu_context: &mut GpuContext) -> *mut Game,
 	pub version: fn() -> u64,
 	/// readonly for debugging using egui entity inspector
 	pub get_hecs_world: unsafe fn(game: *mut Game) -> *mut hecs::World,
@@ -19,12 +21,13 @@ pub struct GameApi<Game, SerializedGame> {
 }
 
 /// checks if the game library has been updated and hot-reloads by serializing a snapshot of the
-/// game state, load the new library and deserializing from the snapshot.
+/// game state, load the new library and deserializing from the snapshot
 #[cfg(feature = "hot-reload")]
 pub fn try_reload_game<Game, SerializedGame>(
 	observer: &hot_lib_reloader::LibReloadObserver,
 	game_api: &GameApi<Game, SerializedGame>,
 	game: &mut *mut Game,
+	gpu_context: &mut GpuContext,
 ) {
 	use std::time::Duration;
 
@@ -49,12 +52,13 @@ pub fn try_reload_game<Game, SerializedGame>(
 	});
 
 	let (reload_lib_duration, _) = time(|| {
-		// allow the reload to proceed and wait for the new library.
+		// allow the reload to proceed and wait for the new library
 		drop(blocker);
 		observer.wait_for_reload();
 	});
 
-	let (deserialize_duration, new_game) = time(|| (game_api.deserialize)(serialized_game));
+	let (deserialize_duration, new_game) =
+		time(|| (game_api.deserialize)(serialized_game, gpu_context));
 	*game = new_game;
 
 	let total_duration = reload_start.elapsed();

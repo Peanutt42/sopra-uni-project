@@ -16,6 +16,7 @@ mod browser {
 			update: game::hot_reload_api::sphynx_engine_game_update,
 			render: game::hot_reload_api::sphynx_engine_game_render,
 			egui_render: game::hot_reload_api::sphynx_engine_game_egui_render,
+			debug_egui_render: game::hot_reload_api::sphynx_engine_game_debug_egui_render,
 			serialize: game::hot_reload_api::sphynx_engine_game_serialize,
 			deserialize: game::hot_reload_api::sphynx_engine_game_deserialize,
 			version: game::hot_reload_api::sphynx_engine_game_version,
@@ -39,7 +40,13 @@ mod browser {
 
 	fn on_exiting_callback() {
 		if let Some(window) = web_sys::window() {
+			// window can only be closed if we were the script that tab was opened with
 			let _ = window.close();
+
+			// so go back one page if closing the tab failed
+			if let Ok(history) = window.history() {
+				let _ = history.back();
+			}
 		}
 	}
 }

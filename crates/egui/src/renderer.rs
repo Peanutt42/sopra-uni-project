@@ -9,13 +9,13 @@ use std::sync::Arc;
 use winit::event::WindowEvent;
 use winit::window::Window;
 
-/// Clears egui's multi-widget label text selection.
+/// clears egui's multi-widget label text selection
 ///
-/// egui only ends a label-selection drag when it observes a pointer release. If
+/// egui only ends a label-selection drag when it observes a pointer release. if
 /// that release is missed (for example when the window loses focus or the
 /// pointer leaves the window mid-drag), the selection keeps following the
-/// pointer and clicking on other text does not reliably stop it. Dropping the
-/// selection also resets the internal "is dragging" flag that causes this.
+/// pointer and clicking on other text does not reliably stop it. dropping the
+/// selection also resets the internal "is dragging" flag that causes this
 fn clear_label_selection(ctx: &Context) {
 	if let Some(state) = ctx.plugin_opt::<LabelSelectionState>() {
 		state.lock().clear_selection();
@@ -78,9 +78,9 @@ impl EguiRenderer {
 	pub fn handle_input(&mut self, window: &Window, event: &WindowEvent) {
 		let _ = self.state.on_window_event(window, event);
 
-		// A drag that is aborted by the window losing focus or the pointer
-		// leaving the window will never receive its release event. Clear the
-		// label selection so it cannot get stuck and follow the pointer.
+		// a drag that is aborted by the window losing focus or the pointer
+		// leaving the window will never receive its release event. clear the
+		// label selection so it cannot get stuck and follow the pointer
 		let aborted = matches!(
 			event,
 			WindowEvent::Focused(false) | WindowEvent::CursorLeft { .. }
@@ -99,15 +99,15 @@ impl EguiRenderer {
 	}
 
 	/// handles input and starts a egui frame. egui ui functions must be called after this and
-	/// before [Self::end_frame_and_draw].
+	/// before [Self::end_frame_and_draw]
 	pub fn begin_frame(&mut self) {
 		let raw_input = self.state.take_egui_input(self.window.as_ref());
 		let ctx = self.state.egui_ctx();
 		ctx.begin_pass(raw_input);
 
-		// A new press always begins a fresh selection gesture. Clearing here
+		// a new press always begins a fresh selection gesture. clearing here
 		// (rather than waiting for egui's own bookkeeping) makes the previous
-		// highlight disappear immediately and recovers from a missed release.
+		// highlight disappear immediately and recovers from a missed release
 		if ctx.input(|input| input.pointer.any_pressed() && !input.modifiers.shift) {
 			clear_label_selection(ctx);
 		}
@@ -115,7 +115,7 @@ impl EguiRenderer {
 		self.frame_started = true;
 	}
 
-	/// this must be called after every call to [Self::begin_frame].
+	/// this must be called after every call to [Self::begin_frame]
 	pub fn end_frame_and_draw(
 		&mut self,
 		device: &Device,
@@ -140,7 +140,7 @@ impl EguiRenderer {
 		self.state
 			.handle_platform_output(self.window.as_ref(), full_output.platform_output);
 
-		let tris = self
+		let clipped_primitives = self
 			.state
 			.egui_ctx()
 			.tessellate(full_output.shapes, self.state.egui_ctx().pixels_per_point());
@@ -153,8 +153,13 @@ impl EguiRenderer {
 			}
 		}
 
-		self.renderer
-			.update_buffers(device, queue, encoder, &tris, &screen_descriptor);
+		self.renderer.update_buffers(
+			device,
+			queue,
+			encoder,
+			&clipped_primitives,
+			&screen_descriptor,
+		);
 
 		let rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
 			color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -173,8 +178,11 @@ impl EguiRenderer {
 			multiview_mask: None,
 		});
 
-		self.renderer
-			.render(&mut rpass.forget_lifetime(), &tris, &screen_descriptor);
+		self.renderer.render(
+			&mut rpass.forget_lifetime(),
+			&clipped_primitives,
+			&screen_descriptor,
+		);
 
 		for x in full_output.textures_delta.free.iter() {
 			self.renderer.free_texture(x)

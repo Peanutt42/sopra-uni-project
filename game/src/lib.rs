@@ -1,8 +1,7 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
-use cgmath::{Deg, Point3};
 use sphynx_input::Input;
-use sphynx_rendering::{Camera, CameraUniform, Renderer};
+use sphynx_rendering::{Camera, GpuContext, Renderer};
 
 pub mod hot_reload_api;
 
@@ -11,53 +10,74 @@ pub use screens::Screen;
 
 pub mod ui;
 
+pub mod rendering;
+use rendering::Assets;
+
+mod validation;
+pub use validation::{
+	PlacementViolation, does_there_exists_any_possible_valid_placement, validate_ship_placement,
+};
+
+mod board_layout;
+
 mod camera_controller;
 pub use camera_controller::CameraController;
 
-/// Just to verify if hot-reload actually happend
+mod config;
+pub use config::{
+	BoardSize, Config, ConfigValidationError, LightningEventConfig, LoadConfigError, ShipConfig,
+	WSServerConfig,
+};
+
+mod ship;
+pub use ship::{Orientation, Position, Ship, ShipType};
+
+mod board_state;
+pub use board_state::{
+	AttackError, AttackOutcome, BoardState, CellState, EnemyBoardView, EnemyCellView,
+};
+
+mod ai;
+pub use ai::{AIStrategy, ComplexAIStrategy, DummyAIStrategy};
+
+/// just to verify if hot-reload actually happened
 pub const VERSION: u64 = 1;
 
-/// Stores the games state
+/// stores the games state
 pub struct Game {
 	pub screen: Screen,
 	pub world: hecs::World,
 	pub spawn_counter: u32,
-	pub camera_controller: CameraController,
-	pub camera: Camera,
+	pub assets: Assets,
 }
 
-/// Represents the serialized game state needed when hot-reloading (different from the actual game
+/// represents the serialized game state needed when hot-reloading (different from the actual game
 /// saving mechanic!)
 pub struct SerializedGame {
 	pub spawn_counter: u32,
 	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot,
 	pub serialized_screen: serde_json::Value,
-	pub camera_controller: CameraController,
-	pub camera: Camera,
+	pub assets: Assets,
 }
 
-pub fn game_create() -> Game {
+pub fn game_create(gpu_context: &mut GpuContext) -> Game {
+	let config = Config::load();
+
 	let world = hecs::World::new();
+
+	let assets = Assets::new(gpu_context);
 
 	Game {
 		world,
 		spawn_counter: 0,
-		screen: Screen::default(),
-		camera: Camera::new(
-			Point3::new(0.0, 5.0, 20.0),
-			Deg(-90.0).into(),
-			Deg(0.0).into(),
-			90.0,
-			0.1,
-			1000.0,
-		),
-		camera_controller: CameraController::new(4.0, 0.005),
+		screen: Screen::create_default(config),
+		assets,
 	}
 }
 
 /// returns whether the game should continue running
 pub fn game_update(game: &mut Game, input: &Input, dt: f32, frame: u64) -> bool {
-	game.camera_controller.update(input, &mut game.camera, dt);
+	game.assets.water.update(dt);
 
 	let mut continue_running = true;
 	if let Some(new_screen) = game.screen.update(&mut continue_running, input, dt, frame) {
@@ -67,14 +87,37 @@ pub fn game_update(game: &mut Game, input: &Input, dt: f32, frame: u64) -> bool 
 }
 
 pub fn game_render(game: &Game, renderer: &mut Renderer) {
-	renderer.camera_uniform = CameraUniform::from_camera(
-		&game.camera,
-		Camera::get_aspect_from_swapchain(&renderer.swapchain_config),
+	let aspect = Camera::get_aspect_from_swapchain(&renderer.swapchain_config);
+	renderer.clear_draws();
+
+	let scene = &game.assets;
+	let camera = game.screen.get_camera(aspect);
+	renderer.gpu_context_mut().set_uniform_fields(
+		scene.camera_uniform,
+		&[
+			(
+				"proj_view",
+				camera.get_projection_view_matrix(aspect).into(),
+			),
+			("position", camera.position.into()),
+		],
 	);
 
-	game.screen.render(renderer);
+	game.screen.render(renderer, game);
+
+	game.assets.water.upload(renderer.gpu_context_mut());
+	renderer.submit_draw(game.assets.water.draw_command());
 }
 
 pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
-	game.screen.egui_render(ctx);
+	let viewport = ctx.viewport_rect();
+	let aspect = Camera::get_aspect(viewport.width(), viewport.height());
+	let camera = game.screen.get_camera(aspect);
+
+	game.screen.egui_render(ctx, &camera);
+}
+
+#[cfg(any(feature = "debug", debug_assertions))]
+pub fn game_debug_egui_render(game: &mut Game, ui: &mut egui::Ui) {
+	game.screen.debug_egui_render(ui);
 }

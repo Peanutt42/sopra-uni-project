@@ -1,0 +1,19 @@
+{
+  "server": {
+    "url": null
+  },
+  "board": {
+    "x": 2,
+    "y": 2
+  },
+  "ships": [
+    {
+      "type": "MOTHERSHIP",
+      "amount": 1
+    }
+  ],
+  "lightningEvent": {
+    "enabled": true,
+    "startRound": 0
+  }
+}

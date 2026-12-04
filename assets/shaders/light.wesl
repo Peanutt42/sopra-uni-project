@@ -1,4 +1,4 @@
-import package::math::PI;
+import sphynx_engine::math::{PI, distribution_ggx, geometry_smith, fresnel_schlick};
 
 struct Light {
 	position: vec3<f32>,
@@ -12,7 +12,7 @@ fn light_equation(
 	frag_pos: vec3<f32>,
 	frag_color: vec3<f32>,
 	frag_normal: vec3<f32>,
-	metalic: f32,
+	metallic: f32,
 	roughness: f32,
 ) -> vec3<f32> {
 	// calculate per-light radiance
@@ -43,7 +43,7 @@ fn light_equation(
 	// multiply k_d by the inverse metalness such that only non-metals
 	// have diffuse lighting, or a linear blend if partly metal (pure metals
 	// have no diffuse light).
-	k_d *= 1.0 - metalic;
+	k_d *= 1.0 - metallic;
 
 	// scale light by n_dot_l
 	let n_dot_l = max(dot(n, l), 0.0);
@@ -51,39 +51,4 @@ fn light_equation(
 	// add to outgoing radiance Lo
 	return (k_d * frag_color / PI + specular) * radiance
         * n_dot_l; // note that we already multiplied the BRDF by the Fresnel (k_s) so we won't multiply by k_s again
-}
-
-fn distribution_ggx(n: vec3<f32>, h: vec3<f32>, roughness: f32) -> f32 {
-	let a = roughness * roughness;
-	let a2 = a * a;
-	let n_dot_h = max(dot(n, h), 0.0);
-	let n_dot_h2 = n_dot_h * n_dot_h;
-
-	let nom = a2;
-	var denom = (n_dot_h2 * (a2 - 1.0) + 1.0);
-	denom = PI * denom * denom;
-
-	return nom / denom;
-}
-
-fn geometry_schlick_ggx(n_dot_v: f32, roughness: f32) -> f32 {
-	let r = (roughness + 1.0);
-	let k = (r * r) / 8.0;
-
-	let nom = n_dot_v;
-	let denom = n_dot_v * (1.0 - k) + k;
-
-	return nom / denom;
-}
-
-fn geometry_smith(n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, roughness: f32) -> f32 {
-	let n_dot_v = max(dot(n, v), 0.0);
-	let n_dot_l = max(dot(n, l), 0.0);
-	let ggx2 = geometry_schlick_ggx(n_dot_v, roughness);
-	let ggx1 = geometry_schlick_ggx(n_dot_l, roughness);
-	return ggx1 * ggx2;
-}
-
-fn fresnel_schlick(cos_theta: f32, f0: vec3<f32>) -> vec3<f32> {
-	return f0 + (1.0 - f0) * pow(clamp(1.0 - cos_theta, 0.0, 1.0), 5.0);
 }
