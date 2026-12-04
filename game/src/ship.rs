@@ -14,6 +14,11 @@ pub enum ShipType {
 	#[serde(rename = "MOTHERSHIP")]
 	Mothership,
 }
+impl std::fmt::Display for ShipType {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		write!(f, "{self:?}")
+	}
+}
 impl ShipType {
 	pub const ALL: &[Self] = &[Self::Explorer, Self::Cruiser, Self::Mothership];
 

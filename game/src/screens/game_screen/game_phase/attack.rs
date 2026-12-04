@@ -255,6 +255,28 @@ impl AttackPhase {
 		}
 	}
 
+	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		let GamePhase::Attack(attack_phase) = &game_screen.phase else {
+			return;
+		};
+
+		crate::ui::remaining_ships_ui(
+			ui,
+			"Your remaining ships:",
+			&game_screen.config,
+			&attack_phase.player_board,
+		);
+
+		ui.add_space(10.0);
+
+		crate::ui::remaining_ships_ui(
+			ui,
+			"Enemy's remaining ships:",
+			&game_screen.config,
+			&attack_phase.enemy_board,
+		);
+	}
+
 	#[cfg(any(feature = "debug", debug_assertions))]
 	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
 		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
