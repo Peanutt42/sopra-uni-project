@@ -112,6 +112,7 @@
               };
               cargoLock.lockFile = ./Cargo.lock;
               strictDeps = true;
+              buildType = "production";
 
               postFixup = lib.optionalString final.stdenv.hostPlatform.isLinux ''
                 patchelf --add-rpath ${lib.makeLibraryPath (runtimeLibsFor final)} $out/bin/${pname}
