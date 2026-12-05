@@ -17,6 +17,7 @@ words = [
 	"bytemuck",
 	"ccw",
 	"cdylib",
+	"cgmath",
 	"cgmath's",
 	"clippy",
 	"convertions",

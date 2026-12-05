@@ -4,7 +4,16 @@ All third-party licenses are listed in [assets/LICENSES.md](./assets/LICENSES.md
 
 ## SphynxEngine
 
-My own custom game engine written in rust using `wgpu` Graphics API and a ECS (Entity-Component-System) Architecture.
+My own custom game engine written in rust. (original game-engine only repo is <https://github.com/Peanutt42/SphynxEngine> / <https://codeberg.org/Peanutt42/SphynxEngine>)
+
+Summary of the most important dependencies:
+- `wgpu` for a low-level cross-platform graphics API (also runnable in browsers with WebGL/WebGPU support)
+- `naga` WGSL/WESL shader validation and reflection
+- `hecs` ECS (Entity-Component-System) Architecture
+- `egui` for both development debug ui as well as game ui
+- `cgmath-next` math library (source-compatible with `cgmath`, but that is unmaintained)
+- `hot-lib-reloader` for hot-reloading game logic while the game stays running
+- `serde`/`serde_json` for serialization/deserialization, used for snapshots while hot-reloading and for configuration and save files with JSON
 
 ### How to run without installation (simplest way)
 
