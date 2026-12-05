@@ -97,15 +97,6 @@ pub(crate) struct Engine<G, S> {
 	elapsed_seconds: f32,
 }
 
-#[cfg(debug_assertions)]
-const BUILD_CONFIG: &str = "Debug";
-
-#[cfg(all(not(debug_assertions), feature = "debug"))]
-const BUILD_CONFIG: &str = "Release (with Debug)";
-
-#[cfg(all(not(debug_assertions), not(feature = "debug")))]
-const BUILD_CONFIG: &str = "Release";
-
 impl<G: 'static, S: 'static> Engine<G, S> {
 	fn new(
 		config: EngineConfig,
@@ -180,7 +171,7 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 	fn window_attributes(&self) -> WindowAttributes {
 		platform::configure_window(
 			Window::default_attributes()
-				.with_title(format!("SphynxEngine [{}]", BUILD_CONFIG))
+				.with_title("Sopra Ship Happens")
 				.with_inner_size(PhysicalSize::new(1920.0, 1080.0)),
 			self.config.fullscreen,
 		)

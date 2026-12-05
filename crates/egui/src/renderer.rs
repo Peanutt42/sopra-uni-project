@@ -28,7 +28,6 @@ pub struct EguiRenderer {
 	renderer: Renderer,
 	window: Arc<Window>,
 	frame_started: bool,
-	scale_factor: f32,
 }
 
 impl EguiRenderer {
@@ -42,7 +41,6 @@ impl EguiRenderer {
 		output_depth_format: Option<TextureFormat>,
 		msaa_samples: u32,
 		window: Arc<Window>,
-		scale_factor: f32,
 	) -> EguiRenderer {
 		let egui_context = Context::default();
 
@@ -70,7 +68,6 @@ impl EguiRenderer {
 			renderer: egui_renderer,
 			window,
 			frame_started: false,
-			scale_factor,
 		}
 	}
 
@@ -130,7 +127,7 @@ impl EguiRenderer {
 
 		let screen_descriptor = ScreenDescriptor {
 			size_in_pixels: [surface_config.width, surface_config.height],
-			pixels_per_point: self.window.as_ref().scale_factor() as f32 * self.scale_factor,
+			pixels_per_point: self.window.as_ref().scale_factor() as f32,
 		};
 
 		self.ppp(screen_descriptor.pixels_per_point);

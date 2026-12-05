@@ -5,20 +5,21 @@ edition = "2024"
 
 [dependencies]
 egui = { workspace = true }
-egui-wgpu = { version = "0.37.0", features = ["winit"] }
+egui-wgpu = { version = "0.38.0", features = ["winit"] }
 hecs = { workspace = true }
 sphynx_hecs_component = { workspace = true }
 wgpu = { workspace = true }
 winit = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-egui-winit = "0.37.0"
+egui-winit = "0.38.0"
 
 # egui-winit uses arboard by default, which has no wasm32 backend.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-egui-winit = { version = "0.37.0", default-features = false, features = [
+egui-winit = { version = "0.38.0", default-features = false, features = [
 	"links"
 ] }
+web-sys = { workspace = true }
 
 [features]
 default = []

@@ -109,7 +109,13 @@ impl GameScreen {
 
 		egui::Area::new(self.area_id)
 			.anchor(egui::Align2::LEFT_TOP, egui::vec2(50.0, 50.0))
+			// enemy board can extend underneath the HUD on small screens, so dont capture clicks on
+			// area itself, only HUD controls should do that. this caused the enemy board to not be
+			// able to accept attacks where this area was over the left part of the board
+			.sense(egui::Sense::hover())
 			.show(ctx, |ui| {
+				ui.style_mut().interaction.selectable_labels = false;
+
 				if crate::ui::slanted_menu_button(ui, "Go to StartScreen").clicked() {
 					go_to_start = true;
 				}

@@ -173,14 +173,8 @@ impl Renderer {
 		);
 		let depth_texture = DepthTexture::new(gpu.device(), &swapchain_config);
 
-		let egui_renderer = EguiRenderer::new(
-			gpu.device(),
-			gpu.target_format(),
-			None,
-			1,
-			window.clone(),
-			1.0,
-		);
+		let egui_renderer =
+			EguiRenderer::new(gpu.device(), gpu.target_format(), None, 1, window.clone());
 
 		Ok(Self {
 			surface,
