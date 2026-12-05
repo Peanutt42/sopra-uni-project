@@ -230,6 +230,10 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 		};
 
 		if !continue_running {
+			if let Some(on_exiting_callback) = self.config.on_exiting_callback {
+				on_exiting_callback();
+			}
+
 			event_loop.exit();
 		}
 
@@ -340,10 +344,6 @@ impl<G: 'static, S: 'static> ApplicationHandler for Engine<G, S> {
 
 	fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
 		info!(General, "=== SHUTDOWN ===");
-
-		if let Some(on_exiting_callback) = self.config.on_exiting_callback {
-			on_exiting_callback();
-		}
 	}
 }
 impl<G, S> Drop for Engine<G, S> {

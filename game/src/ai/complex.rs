@@ -1,9 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+	cmp::Ordering,
+	collections::{HashMap, HashSet},
+};
 
 use crate::{
 	AIStrategy, Config, EnemyBoardView, EnemyCellView, Orientation, Position, Ship, ShipType,
 	ai::{dummy::choose_random_cell_to_attack, place_ships_randomly},
 };
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use sphynx_logging::{debug, error};
 
@@ -12,7 +16,7 @@ pub struct ComplexAIStrategy {}
 
 impl AIStrategy for ComplexAIStrategy {
 	/// simply place ships randomly
-	fn place_ships(&self, config: &Config) -> Vec<Ship> {
+	fn place_ships(&self, config: &Config, _ai_starts: bool) -> Vec<Ship> {
 		place_ships_randomly(config).ships
 	}
 
@@ -25,19 +29,34 @@ impl AIStrategy for ComplexAIStrategy {
 				.map(move |(y, count)| (Position::new(x as i32, y as i32), count))
 		});
 
+		// search all possible cells to attack and choose the cell with highest score.
+		// when there are multiple cells with same score, choose randomly between them.
+		// this is so that the algorithm does not pick in predictable spots if the board is very sparse.
+		let mut rng = rand::rng();
 		let mut best_cell_to_attack = None;
+		let mut same_score_count = 0;
 		for (cell, score) in best_cells_to_attack {
 			// can only attack not yet attacked cells
 			if board_view.get_cell_info(cell) != EnemyCellView::Unknown {
 				continue;
 			}
 
-			match best_cell_to_attack {
-				Some((_, best_score)) if score > best_score => {
-					best_cell_to_attack = Some((cell, score))
-				}
-				None => best_cell_to_attack = Some((cell, score)),
-				_ => {}
+			let (set_cell, reset_count) = match best_cell_to_attack {
+				Some((_, best_score)) => match score.cmp(&best_score) {
+					Ordering::Greater => (true, true),
+					Ordering::Equal => {
+						same_score_count += 1;
+						(rng.random_ratio(1, same_score_count), false)
+					}
+					Ordering::Less => (false, false),
+				},
+				None => (true, true),
+			};
+			if set_cell {
+				best_cell_to_attack = Some((cell, score));
+			}
+			if reset_count {
+				same_score_count = 1;
 			}
 		}
 

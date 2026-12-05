@@ -47,7 +47,8 @@ web-sys = { version = "0.3", features = [
 	"Element",
 	"Window",
 	"Storage",
-	"History"
+	"History",
+	"console"
 ] }
 wasm-bindgen = "0.2"
 js-sys = "0.3"
@@ -73,3 +74,8 @@ hot-reload = [
 	"sphynx_core/hot-reload",
 	"sphynx_rendering/hot-reload"
 ]
+
+[profile.production]
+inherits = "release"
+strip = true
+lto = true

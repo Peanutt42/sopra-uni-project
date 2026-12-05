@@ -47,7 +47,8 @@ run-dev-hotreloadable *extra_cargo_args:
 
 # Build the web crate bundle into web/dist
 build-web *extra_args:
-	trunk build ./crates/web/index.html {{ extra_args }}
+	cd ./crates/web/
+	trunk build {{ extra_args }}
 
 # Serve web on http://localhost:8080
 serve-web *extra_args:

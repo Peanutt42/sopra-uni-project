@@ -12,7 +12,9 @@ use crate::{
 	validate_ship_placement,
 };
 use egui::{Context, Key, PointerButton, Rect, Ui};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
+use sphynx_logging::debug;
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,11 +183,17 @@ impl PlacementPhase {
 				validate_ship_placement(&game_screen.config, player_placements)
 					.expect("the game ui should never allow invalid placements to be made");
 
-				let enemy_placements = game_screen.ai_strategy.place_ships(&game_screen.config);
+				let starting_side = rand::rng().random::<BoardSide>();
+				debug!(Game, "{starting_side:?} is starting first");
+
+				let enemy_placements = game_screen
+					.ai_strategy
+					.place_ships(&game_screen.config, starting_side == BoardSide::Enemy);
 				let enemy_board = validate_ship_placement(&game_screen.config, enemy_placements)
 					.expect("the ai enemy shall never produce invalid ship placements");
 
-				game_screen.phase = GamePhase::Attack(AttackPhase::new(player_board, enemy_board));
+				game_screen.phase =
+					GamePhase::Attack(AttackPhase::new(player_board, enemy_board, starting_side));
 				return;
 			}
 		}

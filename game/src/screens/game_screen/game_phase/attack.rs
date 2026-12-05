@@ -10,7 +10,6 @@ use crate::{
 	},
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
-use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use sphynx_logging::debug;
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
@@ -46,12 +45,13 @@ impl AttackPhase {
 	pub const CELL_COLOR_HIT: egui::Color32 =
 		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
 
-	pub fn new(player_board: BoardState, enemy_board: BoardState) -> Self {
+	pub fn new(
+		player_board: BoardState,
+		enemy_board: BoardState,
+		starting_side: BoardSide,
+	) -> Self {
 		let board_size = player_board.board_size;
 		assert_eq!(board_size, enemy_board.board_size);
-
-		let starting_side = rand::rng().random::<BoardSide>();
-		debug!(Game, "{starting_side:?} is starting first");
 
 		Self {
 			player_board,

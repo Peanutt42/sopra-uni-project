@@ -47,7 +47,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 	let metallic = 0.4; //0.8;
 	let roughness = 0.25; //0.2;
 
-	// calculate reflectance at normal incidence; if dia-electric (like plastic) use f0
+	// calculate reflectance at normal incidence. if dia-electric (like plastic) use f0
 	// of 0.04 and if it's a metal, use the albedo color as F0 (metallic workflow)
 	let f0 = mix(vec3<f32>(0.04), input.color, metallic);
 
