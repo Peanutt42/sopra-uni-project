@@ -20,7 +20,7 @@ pub use gpu_context::{GpuContext, ShaderStages};
 pub use instance_buffer::InstanceBuffer;
 pub use instance_data::{InstanceData, Model_InstanceData};
 pub use mesh::Mesh;
-pub use model::{ModelBounds, load_centered_obj_model, load_obj_model};
+pub use model::{ModelBounds, load_centered_glb_model, load_glb_model};
 pub use renderer::{CreateRendererError, CreateRendererResult, Renderer};
 pub use resource::{BindGroupResource, Handle};
 pub use shader::{

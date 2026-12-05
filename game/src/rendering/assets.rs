@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use sphynx_rendering::{
 	BindGroupHandle, Camera, GpuContext, InstanceBuffer, InstanceBufferHandle, MeshHandle,
 	Model_InstanceData, ModelBounds, PCN_Vertex, ShaderHandle, Transform, UniformBufferHandle,
-	load_centered_obj_model, sphynx_wesl_include::include_wesl, wesl_builder,
+	load_centered_glb_model, sphynx_wesl_include::include_wesl, wesl_builder,
 };
 
 use crate::rendering::Water;
@@ -57,8 +57,8 @@ impl Assets {
 				.uniform("light", light_uniform),
 		);
 
-		let (ship, ship_bounds) = load_centered_obj_model(
-			include_bytes!("../../../assets/models/demo_ship/demo_ship.obj") as &[u8],
+		let (ship, ship_bounds) = load_centered_glb_model(
+			include_bytes!("../../../assets/models/demo_ship/demo_ship.glb") as &[u8],
 			gpu_context.device(),
 		)
 		.expect("failed to load ship model");

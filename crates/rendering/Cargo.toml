@@ -15,9 +15,9 @@ sphynx_logging = { workspace = true }
 sphynx_wesl = { workspace = true, optional = true }
 sphynx_wesl_include = { workspace = true }
 thiserror = { workspace = true }
-tobj = { version = "4.0.5", default-features = false }
 wgpu = { workspace = true }
 winit = { workspace = true }
+gltf = "1.4.1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["webgl", "webgpu"] }

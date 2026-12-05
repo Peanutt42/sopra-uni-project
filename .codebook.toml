@@ -34,6 +34,8 @@ words = [
 	"fov",
 	"fullscreening",
 	"ggx",
+	"glb",
+	"gltf",
 	"heatmap",
 	"hecs",
 	"hennig",
