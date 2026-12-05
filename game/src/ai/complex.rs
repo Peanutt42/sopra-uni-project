@@ -12,7 +12,7 @@ pub struct ComplexAIStrategy {}
 
 impl AIStrategy for ComplexAIStrategy {
 	/// simply place ships randomly
-	fn place_ships(&self, config: &Config) -> Vec<Ship> {
+	fn place_ships(&self, config: &Config, _ai_starts: bool) -> Vec<Ship> {
 		place_ships_randomly(config).ships
 	}
 
