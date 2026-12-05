@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use colored::{ColoredString, Colorize};
 #[cfg(not(target_arch = "wasm32"))]
 use once_cell::sync::Lazy;
@@ -53,6 +54,7 @@ impl LogVerbosity {
 		}
 	}
 
+	#[cfg(not(target_arch = "wasm32"))]
 	pub fn colorize(self, msg: String) -> ColoredString {
 		match self {
 			LogVerbosity::Debug => msg.bright_black(),

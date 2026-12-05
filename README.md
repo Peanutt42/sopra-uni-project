@@ -69,6 +69,7 @@ Runtime dependencies:
 
 Optional dev dependencies (not at all needed if you dont intend on using them):
 
+- just
 - mold
 - parallel
 - wgsl-analyzer
@@ -76,6 +77,7 @@ Optional dev dependencies (not at all needed if you dont intend on using them):
 - cargo-hack
 - codebook
 - tombi
+- trunk
 
 Then you can compile and run:
 
