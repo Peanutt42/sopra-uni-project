@@ -44,7 +44,7 @@ If you have problems running the game, it runs in the browser too: <https://sopr
 
 Dependencies for compiling:
 
-- cargo and rustc: 1.97.1 or newer, latest stable or nightly works (nightly is required for faster dev builds using `./.cargo/fast_dev_config.toml`, i test on `rustc 1.101.0-nightly`)
+- cargo and rustc: 1.97.1 or newer, latest stable or nightly works (nightly is required for faster dev builds using `./.cargo/fast_dev_config.toml`, i test on `rustc 1.102.0-nightly`)
 - pkgconfig
 
 Runtime dependencies:
