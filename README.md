@@ -77,7 +77,7 @@ Optional dev dependencies (not at all needed if you dont intend on using them):
 - cargo-hack
 - codebook
 - tombi
-- trunk
+- trunk (for smaller .wasm files use up to date version 0.22+! \<0.22 does not have gzip compression yet)
 
 Then you can compile and run:
 
