@@ -1,5 +1,5 @@
 {
-  description = "SphynxEngine";
+  description = "sopra_ship_happens";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

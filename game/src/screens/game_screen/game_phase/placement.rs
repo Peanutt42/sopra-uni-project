@@ -222,6 +222,13 @@ impl PlacementPhase {
 				drag_preview.as_ref(),
 			) {
 			drag_preview = None;
+		} else if phase.drag_state.is_some()
+			&& ctx.input(|input| input.pointer.hover_pos().is_none())
+			&& !ctx.input(|input| input.pointer.any_released())
+		{
+			// the gesture ended without us seeing a release. drop the drag so it cannot get stuck.
+			phase.drag_state = None;
+			drag_preview = None;
 		}
 
 		board_view::draw(
@@ -549,7 +556,7 @@ pub fn drag_started(ctx: &Context, slots: &[(usize, Rect)]) -> Option<usize> {
 		return None;
 	}
 
-	let pointer = ctx.input(|input| input.pointer.hover_pos())?;
+	let pointer = sphynx_egui::pointer_position(ctx)?;
 	slots
 		.iter()
 		.find(|(_, rect)| rect.contains(pointer))

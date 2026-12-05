@@ -18,3 +18,13 @@ pub use debug_window::debug_window;
 mod entity_inspector;
 #[cfg(any(debug_assertions, feature = "debug"))]
 pub use entity_inspector::{InspectorState, entity_inspector};
+
+/// last known position of the pointer
+///
+/// deliberately uses [`egui::PointerState::interact_pos`] instead of [`egui::PointerState::hover_pos`] because on touch screens egui-winit emits
+/// the release event together with a `egui::Event::PointerGone`. if the PointerGone is first, it
+/// clears the hover_pos. interact_pos keeps the position even after PointerGone.
+/// dont we all love race conditions on a platform with no debug tools? no?
+pub fn pointer_position(ctx: &egui::Context) -> Option<egui::Pos2> {
+	ctx.input(|input| input.pointer.interact_pos())
+}

@@ -21,7 +21,7 @@ members = [
 [workspace.dependencies]
 bytemuck = { version = "1.25", features = ["derive"] }
 cgmath-next = { version = "0.18", features = ["serde"] }
-egui = { version = "0.37.0", features = ["default_fonts", "serde"] }
+egui = { version = "0.38.0", features = ["default_fonts", "serde"] }
 hecs = "0.11"
 hot-lib-reloader = "0.8.2"
 quote = "1.0"
