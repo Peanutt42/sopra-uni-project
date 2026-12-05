@@ -5,7 +5,7 @@ use wgpu::VertexBufferLayout;
 
 /// trait for all InstanceData types: must be zero-copyable to gpu memory and return their
 /// [wgpu::VertexBufferLayout]
-pub trait InstanceData: bytemuck::Pod + bytemuck::Zeroable {
+pub trait InstanceData: bytemuck::Pod + bytemuck::Zeroable + PartialEq {
 	/// returns the [wgpu::VertexBufferLayout]
 	fn desc() -> VertexBufferLayout<'static>;
 
@@ -15,7 +15,7 @@ pub trait InstanceData: bytemuck::Pod + bytemuck::Zeroable {
 
 /// gpu memory buffer layout of a single instances data: both model matrix as well as rotation matrix
 #[repr(C)]
-#[derive(Copy, Clone, bytemuck::Pod, bytemuck::Zeroable, InstanceData)]
+#[derive(Copy, Clone, PartialEq, bytemuck::Pod, bytemuck::Zeroable, InstanceData)]
 #[allow(non_camel_case_types)]
 pub struct Model_InstanceData {
 	pub model: [[f32; 4]; 4],

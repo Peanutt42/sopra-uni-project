@@ -7,7 +7,8 @@ use wgpu::{
 
 /// stores both the cpu memory instance data as well as the handle to the gpu buffer
 pub struct InstanceBuffer<I: InstanceData> {
-	pub instances: Vec<I>,
+	instances: Vec<I>,
+	instances_dirty: bool,
 	buffer: Buffer,
 }
 
@@ -19,11 +20,36 @@ impl<I: InstanceData> InstanceBuffer<I> {
 			usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
 		});
 
-		Self { instances, buffer }
+		Self {
+			instances,
+			instances_dirty: false,
+			buffer,
+		}
 	}
 
-	/// uploads the current instances, growing the gpu buffer when needed
+	/// sets the instances if they have changed. running this twice with the same instances does only sets it once.
+	/// only actually gets uploaded to gpu once `Self::update` is called! if the value does not
+	/// change on cpu, nothing gets uploaded to gpu
+	pub fn set_instances(&mut self, new_instances: Vec<I>) {
+		if self.instances != new_instances {
+			self.instances = new_instances;
+			self.instances_dirty = true;
+		}
+	}
+
+	pub fn instance_count(&self) -> usize {
+		self.instances.len()
+	}
+
+	/// uploads the current instances, growing the gpu buffer when needed.
+	/// only writes to gpu if the instances changed on the cpu!
 	pub fn update(&mut self, queue: &Queue, device: &Device) {
+		if !self.instances_dirty {
+			return;
+		}
+
+		self.instances_dirty = false;
+
 		let required_bytes = (self.instances.len() * std::mem::size_of::<I>()) as u64;
 
 		if required_bytes > self.buffer.size() {

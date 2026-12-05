@@ -32,7 +32,7 @@ pub use shader::{
 // re-exports
 pub use sphynx_wesl_include;
 pub use transform::Transform;
-pub use uniform_buffer::{UniformBuffer, UniformBufferResource};
+pub use uniform_buffer::UniformBufferResource;
 pub use uniform_pack::{UniformPackError, UniformValue};
 pub use vertex::{PCN_Vertex, Vertex};
 
