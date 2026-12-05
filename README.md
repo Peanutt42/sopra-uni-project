@@ -6,13 +6,26 @@ All third-party licenses are listed in [assets/LICENSES.md](./assets/LICENSES.md
 
 My own custom game engine written in rust using `wgpu` Graphics API and a ECS (Entity-Component-System) Architecture.
 
-### How to compile / what dependencies and tools are needed
+### How to run without installation (simplest way)
+
+Simply go to <https://sopra.peternhennig.de/> and run the latest preview build.
+
+(Uses WASM and WebGL/WebGPU)
+
+### How to compile and run / what dependencies and tools are needed
 
 #### Using Nix (install nix the package manager at <https://nixos.org/download/>)
 
-The easiest and fastest way to compiling on linux is using the provided `flake.nix`:
+The easiest and fastest way on linux is using the provided `flake.nix`:
 
 ```bash
+nix run github:Peanutt42/sopra-uni-project # this clones the repo automatically
+# (using the github mirror as the gitlab repo is not public)
+
+# for a local repo clone:
+nix run .
+
+# or if you just want to compile:
 nix build .
 ```
 
@@ -23,6 +36,11 @@ nix develop # or run direnv allow if you have direnv installed
 ```
 
 #### Manual compiling
+
+Platforms:
+
+The project has been testet to compile and run on Linux and Windows. MacOS should work too but I have no way to test that.
+If you have problems running the game, it runs in the browser too: <https://sopra.peternhennig.de/>
 
 Dependencies for compiling:
 
@@ -45,6 +63,14 @@ Optional dev dependencies (not at all needed if you dont intend on using them):
 - parallel
 - wgsl-analyzer
 - sccache
+
+Then you can compile and run:
+
+```bash
+cargo run --release
+# or if you just want to compile:
+cargo build --release
+```
 
 ### Available commands for fast development (justfile)
 
@@ -69,6 +95,32 @@ Available recipes:
 > [!NOTE]
 > When running the game manually without the justfile with the `hot-reload` feature enabled, make sure you have ran `cargo b -p game --features hot-reload` before
 > (the `libgame.so` needed by the `hot-reload` feature is only build when explicitly requesting it. the justfile commands to automatically request it)
+
+### Installation (on NixOS)
+
+Include flake input:
+
+```nix
+{
+    inputs = {
+        sopra_ship_happens = {
+            # using the github mirror as the gitlab repo is not public
+            url = "github:Peanutt42/sopra-uni-project";
+            inputs.nixpkgs.follows = "nixpkgs";
+        };
+    };
+}
+```
+
+Include the package:
+
+```nix
+environment.systemPackages = [
+    inputs.sopra_ship_happens.packages.${pkgs.stdenv.hostPlatform.system}.default
+];
+```
+
+(or use the provided nixpkgs overlay `inputs.sopra_ship_happens.overlays.default` and just use package `sopra_ship_happens`)
 
 ## Contributing (what to check before committing)
 
