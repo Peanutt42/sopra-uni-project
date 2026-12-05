@@ -3101,7 +3101,6 @@ name = "sphynx_logging"
 version = "0.1.0"
 dependencies = [
  "colored",
- "once_cell",
  "web-sys",
 ]
 
