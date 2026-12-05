@@ -67,9 +67,9 @@ Optional dev dependencies (not at all needed if you dont intend on using them):
 Then you can compile and run:
 
 ```bash
-cargo run --release
+cargo run --profile production
 # or if you just want to compile:
-cargo build --release
+cargo build --profile production
 ```
 
 ### Available commands for fast development (justfile)

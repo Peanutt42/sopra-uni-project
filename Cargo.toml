@@ -73,3 +73,8 @@ hot-reload = [
 	"sphynx_core/hot-reload",
 	"sphynx_rendering/hot-reload"
 ]
+
+[profile.production]
+inherits = "release"
+strip = true
+lto = true
