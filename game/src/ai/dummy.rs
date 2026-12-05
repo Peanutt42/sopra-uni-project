@@ -9,7 +9,7 @@ pub struct DummyAIStrategy {}
 
 impl AIStrategy for DummyAIStrategy {
 	// very stupid implementation, just for development purposes
-	fn place_ships(&self, config: &Config) -> Vec<Ship> {
+	fn place_ships(&self, config: &Config, _ai_starts: bool) -> Vec<Ship> {
 		place_ships_randomly(config).ships
 	}
 
