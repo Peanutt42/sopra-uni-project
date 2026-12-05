@@ -63,6 +63,9 @@ Optional dev dependencies (not at all needed if you dont intend on using them):
 - parallel
 - wgsl-analyzer
 - sccache
+- cargo-hack
+- codebook
+- tombi
 
 Then you can compile and run:
 
