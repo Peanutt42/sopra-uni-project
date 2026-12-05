@@ -7,6 +7,7 @@ All third-party licenses are listed in [assets/LICENSES.md](./assets/LICENSES.md
 My own custom game engine written in rust. (original game-engine only repo is <https://github.com/Peanutt42/SphynxEngine> / <https://codeberg.org/Peanutt42/SphynxEngine>)
 
 Summary of the most important dependencies:
+
 - `wgpu` for a low-level cross-platform graphics API (also runnable in browsers with WebGL/WebGPU support)
 - `naga` WGSL/WESL shader validation and reflection
 - `hecs` ECS (Entity-Component-System) Architecture

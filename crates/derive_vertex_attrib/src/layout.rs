@@ -1,7 +1,7 @@
 //! shared code for the `Vertex` and `InstanceData` derives
 //!
-//! both derives map Rust struct fields to `wgpu::VertexAttribute`s. the generated shader
-//! locations are local to the buffer (starting at 0); the rendering crate resolves the final
+//! both derives map rust struct fields to `wgpu::VertexAttribute`s. the generated shader
+//! locations are local to the buffer (starting at 0). the rendering crate resolves the final
 //! locations from the shaders reflection when a pipeline is created.
 
 use proc_macro2::TokenStream;

@@ -197,7 +197,7 @@ impl GpuContext {
 		self.resources.remove_instance_buffer(handle)
 	}
 
-	/// update the CPU-side instance data and uploads it to the gpu buffer
+	/// update the cpu-side instance data and uploads it to the gpu buffer
 	pub fn set_instance_data(
 		&mut self,
 		handle: Handle<InstanceBuffer<Model_InstanceData>>,
