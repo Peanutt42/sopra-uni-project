@@ -1,0 +1,5 @@
+(technically the OFL (SIL Open Font License) does not require me to acknowledge the author/creator)
+
+Source: https://fontlibrary.org/font/clickuper/
+
+License: Open Font License (https://openfontlicense.org/)

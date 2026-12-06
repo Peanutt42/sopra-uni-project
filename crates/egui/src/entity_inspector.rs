@@ -1,5 +1,9 @@
 use crate::egui;
-use egui::{Align2, AtomExt, Atoms};
+use egui::{
+	Align2, AtomExt, Atoms, Button, CentralPanel, ComboBox, Context, DragValue, FontFamily, Layout,
+	Panel, Popup, PopupCloseBehavior, RichText, ScrollArea, Sides, TextEdit, TextStyle, Ui, Vec2,
+	Window, vec2,
+};
 use hecs::{Entity, World};
 use sphynx_hecs_component::ComponentType;
 use sphynx_hecs_component::reflection::{ValueMut, VisitorMut};
@@ -16,31 +20,41 @@ pub struct InspectorState {
 
 /// draws the ECS inspector window for the given world
 pub fn entity_inspector(
-	ctx: &egui::Context,
+	ctx: &Context,
 	world: &mut World,
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
 ) {
-	egui::Window::new("ECS Inspector")
+	Window::new(RichText::new("ECS Inspector").family(FontFamily::Monospace))
 		.resizable(true)
-		.default_size(egui::vec2(600.0, 500.0))
+		.default_size(vec2(600.0, 500.0))
 		.show(ctx, |ui| {
 			ui.horizontal(|ui| {
-				ui.heading("Entities");
-				ui.label(egui::RichText::new(format!("({})", world.len())).weak());
+				ui.heading(RichText::new("Entities").family(FontFamily::Monospace));
+				ui.label(
+					RichText::new(format!("({})", world.len()))
+						.weak()
+						.family(FontFamily::Monospace),
+				);
 			});
 			ui.add_space(4.0);
 
 			ui.horizontal(|ui| {
-				ui.label("Filter:");
+				ui.label(RichText::new("Filter:").family(FontFamily::Monospace));
 				ui.add(
-					egui::TextEdit::singleline(&mut state.filter)
-						.hint_text("Search entities...")
-						.desired_width(ui.available_width()),
+					TextEdit::singleline(&mut state.filter)
+						.hint_text(
+							RichText::new("Search entities...").family(FontFamily::Monospace),
+						)
+						.desired_width(ui.available_width())
+						.font(TextStyle::Monospace),
 				);
 			});
 			if !state.filter.is_empty() {
-				if ui.small_button("Clear").clicked() {
+				if ui
+					.small_button(RichText::new("Clear").family(FontFamily::Monospace))
+					.clicked()
+				{
 					state.filter.clear();
 				}
 				ui.add_space(4.0);
@@ -51,14 +65,14 @@ pub fn entity_inspector(
 
 			let rows = filtered_entities(world, &state.filter.to_lowercase());
 
-			egui::Panel::left("ecs_entity_list")
+			Panel::left("ecs_entity_list")
 				.resizable(true)
 				.size_range(egui::Rangef::new(200.0, 400.0))
 				.show(ui, |ui| {
 					entity_list(ui, &rows, state);
 				});
 
-			egui::CentralPanel::default().show(ui, |ui| {
+			CentralPanel::default().show(ui, |ui| {
 				component_panel(ui, world, component_types, state);
 			});
 		});
@@ -78,10 +92,10 @@ fn filtered_entities(world: &World, filter: &str) -> Vec<Entity> {
 	rows
 }
 
-fn entity_list(ui: &mut egui::Ui, rows: &[Entity], state: &mut InspectorState) {
+fn entity_list(ui: &mut Ui, rows: &[Entity], state: &mut InspectorState) {
 	let row_height = ui.spacing().interact_size.y + 2.0;
 
-	egui::ScrollArea::vertical()
+	ScrollArea::vertical()
 		.id_salt("ecs_inspector_entity_list")
 		//.auto_shrink([false, false])
 		.show_rows(ui, row_height, rows.len(), |ui, visible_rows| {
@@ -91,9 +105,12 @@ fn entity_list(ui: &mut egui::Ui, rows: &[Entity], state: &mut InspectorState) {
 
 				if ui
 					.add_sized(
-						egui::Vec2::new(ui.available_width(), row_height),
-						egui::Button::selectable(selected, Atoms::default())
-							.left_text(egui::RichText::new(label).atom_align(Align2::LEFT_CENTER)),
+						Vec2::new(ui.available_width(), row_height),
+						Button::selectable(selected, Atoms::default()).left_text(
+							RichText::new(label)
+								.family(FontFamily::Monospace)
+								.atom_align(Align2::LEFT_CENTER),
+						),
 					)
 					.clicked()
 				{
@@ -106,7 +123,7 @@ fn entity_list(ui: &mut egui::Ui, rows: &[Entity], state: &mut InspectorState) {
 }
 
 fn component_panel(
-	ui: &mut egui::Ui,
+	ui: &mut Ui,
 	world: &mut World,
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
@@ -114,7 +131,11 @@ fn component_panel(
 	let Some(entity) = state.selected else {
 		ui.vertical_centered(|ui| {
 			ui.add_space(60.0);
-			ui.label(egui::RichText::new("Select an entity to inspect").weak());
+			ui.label(
+				RichText::new("Select an entity to inspect")
+					.weak()
+					.family(FontFamily::Monospace),
+			);
 		});
 		return;
 	};
@@ -124,17 +145,29 @@ fn component_panel(
 		state.add_component_filter.clear();
 		ui.vertical_centered(|ui| {
 			ui.add_space(60.0);
-			ui.label(egui::RichText::new("Entity no longer exists").weak());
+			ui.label(
+				RichText::new("Entity no longer exists")
+					.weak()
+					.family(FontFamily::Monospace),
+			);
 		});
 		return;
 	}
 
 	let mut remove_entity = false;
 	ui.horizontal(|ui| {
-		ui.heading(egui::RichText::new(format!("{entity:?}")).strong());
-		ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+		ui.heading(
+			RichText::new(format!("{entity:?}"))
+				.strong()
+				.family(FontFamily::Monospace),
+		);
+		ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
 			if ui
-				.button(egui::RichText::new("Remove Entity").strong())
+				.button(
+					RichText::new("Remove Entity")
+						.strong()
+						.family(FontFamily::Monospace),
+				)
 				.clicked()
 			{
 				remove_entity = true;
@@ -153,7 +186,7 @@ fn component_panel(
 	ui.separator();
 	ui.add_space(6.0);
 
-	egui::ScrollArea::vertical()
+	ScrollArea::vertical()
 		.id_salt("ecs_inspector_component_list")
 		.max_height(ui.available_height().max(0.0))
 		.min_scrolled_height(0.0)
@@ -174,34 +207,43 @@ fn component_panel(
 			if world.entity(entity).map_or(true, |e| e.is_empty()) {
 				ui.vertical_centered(|ui| {
 					ui.add_space(40.0);
-					ui.label(egui::RichText::new("No components").weak());
+					ui.label(
+						RichText::new("No components")
+							.weak()
+							.family(FontFamily::Monospace),
+					);
 				});
 			}
 		});
 }
 
 fn add_component_dropdown(
-	ui: &mut egui::Ui,
+	ui: &mut Ui,
 	world: &mut World,
 	entity: Entity,
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
 ) {
-	let button = egui::Button::new(egui::RichText::new("+ Add Component").strong());
+	let button = Button::new(
+		RichText::new("+ Add Component")
+			.strong()
+			.family(FontFamily::Monospace),
+	);
 	let resp = ui.add(button);
-	let popup_id = egui::Popup::default_response_id(&resp);
+	let popup_id = Popup::default_response_id(&resp);
 	if resp.clicked() {
 		state.add_component_filter.clear();
 	}
 
-	egui::Popup::menu(&resp)
-		.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+	Popup::menu(&resp)
+		.close_behavior(PopupCloseBehavior::CloseOnClickOutside)
 		.show(|ui| {
 			ui.set_width(300.0);
 			let filter_resp = ui.add(
-				egui::TextEdit::singleline(&mut state.add_component_filter)
+				TextEdit::singleline(&mut state.add_component_filter)
 					.hint_text("Search...")
-					.desired_width(ui.available_width()),
+					.desired_width(ui.available_width())
+					.font(TextStyle::Monospace),
 			);
 			filter_resp.request_focus();
 			ui.add_space(4.0);
@@ -211,33 +253,38 @@ fn add_component_dropdown(
 			let filter = state.add_component_filter.to_lowercase();
 			let mut available = 0;
 
-			egui::ScrollArea::vertical()
-				.max_height(240.0)
-				.show(ui, |ui| {
-					for component_type in component_types {
-						let name = (component_type.type_name)();
-						if !filter.is_empty() && !name.to_lowercase().contains(&filter) {
-							continue;
-						}
-						if (component_type.has_entity)(world, entity) {
-							continue;
-						}
-						available += 1;
-						if ui.selectable_label(false, name).clicked() {
-							(component_type.insert_default)(world, entity);
-							egui::Popup::close_id(ui.ctx(), popup_id);
-							state.add_component_filter.clear();
-						}
+			ScrollArea::vertical().max_height(240.0).show(ui, |ui| {
+				for component_type in component_types {
+					let name = (component_type.type_name)();
+					if !filter.is_empty() && !name.to_lowercase().contains(&filter) {
+						continue;
 					}
-					if available == 0 {
-						ui.label(egui::RichText::new("No components available").weak());
+					if (component_type.has_entity)(world, entity) {
+						continue;
 					}
-				});
+					available += 1;
+					if ui
+						.selectable_label(false, RichText::new(name).family(FontFamily::Monospace))
+						.clicked()
+					{
+						(component_type.insert_default)(world, entity);
+						Popup::close_id(ui.ctx(), popup_id);
+						state.add_component_filter.clear();
+					}
+				}
+				if available == 0 {
+					ui.label(
+						RichText::new("No components available")
+							.weak()
+							.family(FontFamily::Monospace),
+					);
+				}
+			});
 		});
 }
 
 struct ComponentUi<'a> {
-	ui: &'a mut egui::Ui,
+	ui: &'a mut Ui,
 	frame: Option<egui::containers::frame::Prepared>,
 	collapsed: &'a mut HashSet<String>,
 	depth: usize,
@@ -247,7 +294,7 @@ struct ComponentUi<'a> {
 }
 
 impl<'a> ComponentUi<'a> {
-	fn new(ui: &'a mut egui::Ui, collapsed: &'a mut HashSet<String>) -> Self {
+	fn new(ui: &'a mut Ui, collapsed: &'a mut HashSet<String>) -> Self {
 		Self {
 			ui,
 			frame: None,
@@ -261,7 +308,7 @@ impl<'a> ComponentUi<'a> {
 
 	/// the ui fields should be drawn into: the inside of the component frame when
 	/// one is open, otherwise the parent ui
-	fn content_ui(&mut self) -> &mut egui::Ui {
+	fn content_ui(&mut self) -> &mut Ui {
 		if let Some(frame) = &mut self.frame {
 			&mut frame.content_ui
 		} else {
@@ -287,9 +334,17 @@ impl<'a> ComponentUi<'a> {
 		let ui = self.content_ui();
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
-			ui.label(egui::RichText::new(field_name).strong());
+			ui.label(
+				RichText::new(field_name)
+					.strong()
+					.family(FontFamily::Monospace),
+			);
 			if pending_field.is_some() {
-				ui.label(egui::RichText::new(type_name).weak());
+				ui.label(
+					RichText::new(type_name)
+						.weak()
+						.family(FontFamily::Monospace),
+				);
 			}
 		});
 		self.depth += 1;
@@ -318,14 +373,16 @@ impl VisitorMut for ComponentUi<'_> {
 
 		let (clicked_header, clicked_remove) = {
 			let ui = self.content_ui();
-			egui::Sides::new().shrink_left().show(
+			Sides::new().shrink_left().show(
 				ui,
 				|ui| {
 					let marker = if open { "v" } else { ">" };
 					ui.add_sized(
 						[ui.available_width(), ui.spacing().interact_size.y],
-						egui::Button::new((
-							egui::RichText::new(format!("{marker} {name}")).strong(),
+						Button::new((
+							RichText::new(format!("{marker} {name}"))
+								.strong()
+								.family(FontFamily::Monospace),
 							egui::Atom::grow(),
 						))
 						.frame(false),
@@ -333,8 +390,10 @@ impl VisitorMut for ComponentUi<'_> {
 					.clicked()
 				},
 				|ui| {
-					ui.small_button("x")
-						.on_hover_text("Remove component")
+					ui.small_button(RichText::new("x").family(FontFamily::Monospace))
+						.on_hover_text(
+							RichText::new("Remove component").family(FontFamily::Monospace),
+						)
 						.clicked()
 				},
 			)
@@ -415,7 +474,11 @@ impl VisitorMut for ComponentUi<'_> {
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
 			if let Some(field) = field {
-				ui.label(egui::RichText::new(format!("{field}:")).strong());
+				ui.label(
+					RichText::new(format!("{field}:"))
+						.strong()
+						.family(FontFamily::Monospace),
+				);
 			}
 
 			match value {
@@ -423,55 +486,72 @@ impl VisitorMut for ComponentUi<'_> {
 					let _ = ui.checkbox(value, "");
 				}
 				ValueMut::I16(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::U16(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::I32(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::U32(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::I64(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::U64(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(1));
+					let _ = ui.add(DragValue::new(value).speed(1));
 				}
 				ValueMut::I128(value) => {
 					ui.add_enabled(
 						false,
-						egui::TextEdit::singleline(&mut value.to_string()).desired_width(140.0),
+						TextEdit::singleline(&mut value.to_string())
+							.desired_width(140.0)
+							.font(TextStyle::Monospace),
 					);
 				}
 				ValueMut::U128(value) => {
 					ui.add_enabled(
 						false,
-						egui::TextEdit::singleline(&mut value.to_string()).desired_width(140.0),
+						TextEdit::singleline(&mut value.to_string())
+							.desired_width(140.0)
+							.font(TextStyle::Monospace),
 					);
 				}
 				ValueMut::F32(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(0.01));
+					let _ = ui.add(DragValue::new(value).speed(0.01));
 				}
 				ValueMut::F64(value) => {
-					let _ = ui.add(egui::DragValue::new(value).speed(0.001));
+					let _ = ui.add(DragValue::new(value).speed(0.001));
 				}
 				ValueMut::Str(value) => {
-					let _ = ui.label(egui::RichText::new(value.to_string()).strong());
+					let _ = ui.label(
+						RichText::new(value.to_string())
+							.strong()
+							.family(FontFamily::Monospace),
+					);
 				}
 				ValueMut::String(value) => {
-					let _ = ui.add(egui::TextEdit::singleline(value).desired_width(180.0));
+					let _ = ui.add(
+						TextEdit::singleline(value)
+							.desired_width(180.0)
+							.font(TextStyle::Monospace),
+					);
 				}
 				ValueMut::Enum(mut value) => {
 					let variants = value.variants;
-					egui::ComboBox::from_id_salt(ui.next_auto_id())
-						.selected_text(variants[value.selected])
+					ComboBox::from_id_salt(ui.next_auto_id())
+						.selected_text(
+							RichText::new(variants[value.selected]).family(FontFamily::Monospace),
+						)
 						.show_ui(ui, |ui| {
 							for (index, variant) in variants.iter().enumerate() {
 								if ui
-									.selectable_label(index == value.selected, *variant)
+									.selectable_label(
+										index == value.selected,
+										RichText::new(*variant).family(FontFamily::Monospace),
+									)
 									.clicked()
 								{
 									value.set(index);

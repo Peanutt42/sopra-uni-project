@@ -279,17 +279,19 @@ impl AttackPhase {
 
 	#[cfg(any(feature = "debug", debug_assertions))]
 	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		use egui::{FontFamily, RichText};
+
 		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
 			return;
 		};
 
 		ui.checkbox(
 			&mut attack_phase.debug_info.cheat_show_enemy_ships,
-			"Cheat show enemy ships",
+			RichText::new("Cheat show enemy ships").family(FontFamily::Monospace),
 		);
 		ui.checkbox(
 			&mut attack_phase.debug_info.show_ai_heatmap,
-			"Debug show AI heatmap",
+			RichText::new("Debug show AI heatmap").family(FontFamily::Monospace),
 		);
 	}
 
