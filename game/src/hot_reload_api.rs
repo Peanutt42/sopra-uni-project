@@ -6,6 +6,7 @@ use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::error;
 use sphynx_rendering::{GpuContext, Renderer};
+use web_time::Instant;
 
 /// creates external game structure
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
@@ -98,6 +99,7 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 			world_snapshot,
 			serialized_screen,
 			assets: game.assets,
+			background_loop_started: game.background_loop_start.is_some(),
 		},
 		Err(err) => {
 			panic!("[GAME] failed to serialize world before reload: {err}");
@@ -144,6 +146,11 @@ pub fn sphynx_engine_game_deserialize(
 		// the mesh lives in the engine registry, so the handle survives the
 		// game library being unloaded and reloaded
 		assets: serialized_game.assets,
+		background_loop_start: if serialized_game.background_loop_started {
+			Some(Instant::now())
+		} else {
+			None
+		},
 	};
 
 	Box::into_raw(Box::new(game))
