@@ -59,7 +59,7 @@ impl EngineConfig {
 		fullscreen: bool,
 		vsync: bool,
 		on_exiting_callback: fn(),
-		#[cfg(target_arch = "wasm32")] start_audio_button: web_sys::HtmlButtonElement,
+		#[cfg(target_arch = "wasm32")] start_audio_button: HtmlButtonElement,
 	) -> Self {
 		Self {
 			fullscreen,
