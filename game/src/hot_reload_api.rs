@@ -93,9 +93,8 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 		}
 	};
 
-	match sphynx_hecs_component::serialization::serialize(&game.world) {
+	match sphynx_hecs_component::serialization::serialize_snapshot::<String>(&game.world) {
 		Ok(world_snapshot) => SerializedGame {
-			spawn_counter: game.spawn_counter,
 			world_snapshot,
 			serialized_screen,
 			assets: game.assets,
@@ -126,22 +125,22 @@ pub fn sphynx_engine_game_deserialize(
 		}
 	};
 
-	let world =
-		match sphynx_hecs_component::serialization::deserialize(serialized_game.world_snapshot) {
-			Ok(world) => world,
-			Err(e) => {
-				error!(
-					Game,
-					"failed to deserialize game snapshot from before hot reloading, \
+	let world = match sphynx_hecs_component::serialization::deserialize_snapshot(
+		serialized_game.world_snapshot,
+	) {
+		Ok(world) => world,
+		Err(e) => {
+			error!(
+				Game,
+				"failed to deserialize game snapshot from before hot reloading, \
 					starting with an empty world: {e}"
-				);
-				hecs::World::new()
-			}
-		};
+			);
+			hecs::World::new()
+		}
+	};
 
 	let game = Game {
 		world,
-		spawn_counter: serialized_game.spawn_counter,
 		screen,
 		// the mesh lives in the engine registry, so the handle survives the
 		// game library being unloaded and reloaded

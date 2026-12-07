@@ -33,6 +33,14 @@ pub use config::{
 	WSServerConfig,
 };
 
+mod game_save;
+use game_save::{
+	GameSaveFormat, GameSaveName, collect_game_saves, delete_game_save, read_game_save,
+	write_game_save,
+};
+
+mod platform;
+
 mod ship;
 pub use ship::{Orientation, Position, Ship, ShipType};
 
@@ -51,7 +59,6 @@ pub const VERSION: u64 = 1;
 pub struct Game {
 	pub screen: Screen,
 	pub world: hecs::World,
-	pub spawn_counter: u32,
 	pub assets: Assets,
 	pub background_loop_start: Option<Instant>,
 }
@@ -59,8 +66,8 @@ pub struct Game {
 /// represents the serialized game state needed when hot-reloading (different from the actual game
 /// saving mechanic!)
 pub struct SerializedGame {
-	pub spawn_counter: u32,
-	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot,
+	/// hot-reload-persistent
+	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot<String>,
 	pub serialized_screen: serde_json::Value,
 	pub assets: Assets,
 	pub background_loop_started: bool,
@@ -75,7 +82,6 @@ pub fn game_create(gpu_context: &mut GpuContext) -> Game {
 
 	Game {
 		world,
-		spawn_counter: 0,
 		screen: Screen::create_default(config),
 		assets,
 		background_loop_start: None,
@@ -116,7 +122,10 @@ pub fn game_update(
 	}
 
 	let mut continue_running = true;
-	if let Some(new_screen) = game.screen.update(&mut continue_running, input, dt, frame) {
+	if let Some(new_screen) =
+		game.screen
+			.update(&mut continue_running, input, &mut game.world, dt, frame)
+	{
 		game.screen = new_screen;
 	}
 	continue_running

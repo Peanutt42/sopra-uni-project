@@ -23,6 +23,7 @@ sphynx_egui = { workspace = true }
 thiserror = { workspace = true }
 rodio = { workspace = true }
 rand = "0.10"
+ordermap = { version = "1.2.2", features = ["serde"] }
 # cross-platform time lib (for both native -> std::time re-export, for wasm compatible implementation)
 web-time = "1.1"
 

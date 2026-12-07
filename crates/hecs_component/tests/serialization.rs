@@ -1,7 +1,7 @@
 use hecs::World;
 use sphynx_hecs_component::{
 	hecs_component,
-	serialization::{ComponentColumnRecord, deserialize, serialize},
+	serialization::{ComponentColumnRecord, Snapshot, deserialize_snapshot, serialize_snapshot},
 };
 
 #[hecs_component]
@@ -34,8 +34,8 @@ fn entity_and_components_preservation() {
 	let partial = world.spawn((Position { x: 3.0, y: 4.0 },));
 	let empty = world.spawn(());
 
-	let snapshot = serialize(&world).unwrap();
-	let restored = deserialize(snapshot).unwrap();
+	let snapshot: Snapshot<String> = serialize_snapshot(&world).unwrap();
+	let restored = deserialize_snapshot(snapshot).unwrap();
 
 	assert_eq!(restored.len(), 3);
 
@@ -61,7 +61,7 @@ fn unknown_component_columns_are_skipped() {
 	let mut world = World::new();
 	let e = world.spawn((Position { x: 1.0, y: 2.0 },));
 
-	let mut snapshot = serialize(&world).unwrap();
+	let mut snapshot = serialize_snapshot(&world).unwrap();
 	// simulate a snapshot that contains a component type this build doesn't know
 	snapshot
 		.archetypes
@@ -73,7 +73,7 @@ fn unknown_component_columns_are_skipped() {
 			serialized_components: serde_json::json!([{"whatever": true}]).to_string(),
 		});
 
-	let restored = deserialize(snapshot).unwrap();
+	let restored = deserialize_snapshot(snapshot).unwrap();
 	assert_eq!(
 		*restored.get::<&Position>(e).unwrap(),
 		Position { x: 1.0, y: 2.0 }
@@ -85,7 +85,7 @@ fn unknown_component_fields_are_ignored() {
 	let mut world = World::new();
 	let e = world.spawn((Position { x: 1.0, y: 2.0 },));
 
-	let mut snapshot = serialize(&world).unwrap();
+	let mut snapshot: Snapshot<String> = serialize_snapshot(&world).unwrap();
 	// simulate a snapshot taken before `z` was added to `Position`
 	{
 		let column = &mut snapshot.archetypes[0].columns[0];
@@ -95,7 +95,7 @@ fn unknown_component_fields_are_ignored() {
 		column.serialized_components = components.to_string();
 	}
 
-	let restored = deserialize(snapshot).unwrap();
+	let restored = deserialize_snapshot(snapshot).unwrap();
 	assert_eq!(
 		*restored.get::<&Position>(e).unwrap(),
 		Position { x: 1.0, y: 2.0 }
@@ -110,7 +110,7 @@ fn fields_with_default_tolerate_missing_keys_in_old_snapshots() {
 		regen: 1.0,
 	},));
 
-	let mut snapshot = serialize(&world).unwrap();
+	let mut snapshot: Snapshot<String> = serialize_snapshot(&world).unwrap();
 	// simulate an old snapshot taken before `regen` existed
 	{
 		let column = &mut snapshot.archetypes[0].columns[0];
@@ -120,7 +120,7 @@ fn fields_with_default_tolerate_missing_keys_in_old_snapshots() {
 		column.serialized_components = components.to_string();
 	}
 
-	let restored = deserialize(snapshot).unwrap();
+	let restored = deserialize_snapshot(snapshot).unwrap();
 	assert_eq!(
 		*restored.get::<&RegeneratingHealth>(e).unwrap(),
 		RegeneratingHealth {

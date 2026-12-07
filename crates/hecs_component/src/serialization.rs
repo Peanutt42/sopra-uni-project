@@ -1,34 +1,79 @@
-use crate::registered_component_types;
-use hecs::{ColumnBatchType, Entity, World};
+use crate::{ComponentType, registered_component_types};
+use hecs::{Archetype, ColumnBatchBuilder, ColumnBatchType, Entity, World};
 use serde::{Deserialize, Serialize, de::Error};
+
+pub trait ComponentsContainer: Sized {
+	fn serialize(component_type: &ComponentType, archetype: &Archetype)
+	-> serde_json::Result<Self>;
+
+	fn deserialize(
+		self,
+		component_type: &ComponentType,
+		batch_builder: &mut ColumnBatchBuilder,
+	) -> serde_json::Result<()>;
+}
+impl ComponentsContainer for String {
+	fn serialize(
+		component_type: &ComponentType,
+		archetype: &Archetype,
+	) -> serde_json::Result<Self> {
+		(component_type.serialize_json_str)(archetype)
+	}
+
+	fn deserialize(
+		self,
+		component_type: &ComponentType,
+		batch_builder: &mut ColumnBatchBuilder,
+	) -> serde_json::Result<()> {
+		(component_type.deserialize_json_str)(&self, batch_builder)
+	}
+}
+impl ComponentsContainer for serde_json::Value {
+	fn serialize(
+		component_type: &ComponentType,
+		archetype: &Archetype,
+	) -> serde_json::Result<Self> {
+		(component_type.serialize_json_value)(archetype)
+	}
+
+	fn deserialize(
+		self,
+		component_type: &ComponentType,
+		batch_builder: &mut ColumnBatchBuilder,
+	) -> serde_json::Result<()> {
+		(component_type.deserialize_json_value)(self, batch_builder)
+	}
+}
 
 /// stores a hot-reload-persistent snapshot of a [hecs::World] that preserves field names etc. by
 /// storing in JSON
-#[derive(Serialize, Deserialize)]
-pub struct Snapshot {
-	pub archetypes: Vec<ArchetypeRecord>,
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Snapshot<CC: ComponentsContainer> {
+	pub archetypes: Vec<ArchetypeRecord<CC>>,
 }
 
 /// stores all entities of that archetype and the columns (<=> components) for each entity
-#[derive(Serialize, Deserialize)]
-pub struct ArchetypeRecord {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ArchetypeRecord<CC: ComponentsContainer> {
 	pub entities: Vec<u64>,
-	pub columns: Vec<ComponentColumnRecord>,
+	pub columns: Vec<ComponentColumnRecord<CC>>,
 }
 
 /// stores the component type name as well as a JSON serialized [hecs::ArchetypeColumn]
-#[derive(Serialize, Deserialize)]
-pub struct ComponentColumnRecord {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ComponentColumnRecord<CC: ComponentsContainer> {
 	pub component_type_name: String,
 	/// serialized to a json string
 	/// (this is kind of the most performant way for storing the components fields across
 	/// hot-reloads, since storing a serde_json::Value instead has much more memory overhead for
 	/// each component)
-	pub serialized_components: String,
+	pub serialized_components: CC,
 }
 
 /// serializes a [hecs::World] to a [Snapshot]
-pub fn serialize(world: &World) -> serde_json::Result<Snapshot> {
+pub fn serialize_snapshot<CC: ComponentsContainer>(
+	world: &World,
+) -> serde_json::Result<Snapshot<CC>> {
 	let archetypes = world
 		.archetypes()
 		.filter(|archetype| !archetype.is_empty())
@@ -45,7 +90,7 @@ pub fn serialize(world: &World) -> serde_json::Result<Snapshot> {
 				.map(|component_type| {
 					Ok(ComponentColumnRecord {
 						component_type_name: (component_type.type_name)().to_string(),
-						serialized_components: (component_type.serialize)(archetype)?,
+						serialized_components: CC::serialize(component_type, archetype)?,
 					})
 				})
 				.collect::<serde_json::Result<Vec<_>>>()?;
@@ -61,7 +106,9 @@ pub fn serialize(world: &World) -> serde_json::Result<Snapshot> {
 }
 
 /// deserializes a [Snapshot] back to a [hecs::World]
-pub fn deserialize(snapshot: Snapshot) -> serde_json::Result<World> {
+pub fn deserialize_snapshot<CC: ComponentsContainer>(
+	snapshot: Snapshot<CC>,
+) -> serde_json::Result<World> {
 	let mut world = World::new();
 
 	for archetype in snapshot.archetypes {
@@ -91,7 +138,7 @@ pub fn deserialize(snapshot: Snapshot) -> serde_json::Result<World> {
 
 		let mut batch_builder = batch_type.into_batch(entities.len() as u32);
 		for (component_type, components) in known {
-			(component_type.deserialize)(&components, &mut batch_builder)?;
+			components.deserialize(component_type, &mut batch_builder)?;
 		}
 
 		let batch = batch_builder.build().map_err(|e| {

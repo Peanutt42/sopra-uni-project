@@ -1,21 +1,9 @@
-use crate::{Position, ShipType, does_there_exists_any_possible_valid_placement};
+use crate::{Position, ShipType, does_there_exists_any_possible_valid_placement, platform};
 use serde::{Deserialize, Serialize};
 use sphynx_logging::debug;
 use std::collections::HashMap;
 use thiserror::Error;
 use web_time::Instant;
-
-// loading and saving uses localStorage
-#[cfg(target_arch = "wasm32")]
-mod web;
-#[cfg(target_arch = "wasm32")]
-use web::{load, save};
-
-// loading and saving uses relative config file
-#[cfg(not(target_arch = "wasm32"))]
-mod native;
-#[cfg(not(target_arch = "wasm32"))]
-use native::{load, save};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SavedConfigFormat {
@@ -73,7 +61,7 @@ impl Config {
 	}
 
 	pub fn load() -> Self {
-		load() // either in ./native.rs or ./web.rs
+		platform::load_configuration()
 	}
 
 	pub fn save_to_json(&self) -> serde_json::Result<String> {
@@ -91,12 +79,10 @@ impl Config {
 	}
 
 	pub fn save(&self) {
-		save(self); // either in ./native.rs or ./web.rs
+		platform::save_configuration(self);
 	}
 
 	/// returns whether the configuration can be played with
-	// TODO: also check if there exists at least one possible valid placement using backtracking, if
-	// the simple checks both fail
 	fn validate(config: SavedConfigFormat) -> Result<Self, ConfigValidationError> {
 		let mut ship_amounts = HashMap::new();
 		for ship_config in config.ships {

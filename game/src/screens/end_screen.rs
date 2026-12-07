@@ -29,7 +29,8 @@ impl EndScreen {
 	pub fn update(&mut self, _input: &Input, _dt: f32, _frame: u64) -> Option<Screen> {
 		if self.go_to_start_screen {
 			info!(Game, "Switching to StartScreen");
-			return Some(Screen::Start(StartScreen::new(self.config.clone())));
+			let start_screen = Screen::Start(Box::new(StartScreen::new(self.config.clone())));
+			return Some(start_screen);
 		}
 
 		None

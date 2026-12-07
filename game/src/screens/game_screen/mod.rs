@@ -1,7 +1,8 @@
 use crate::{
-	ComplexAIStrategy, Config, Screen,
+	ComplexAIStrategy, Config, GameSaveName, Screen,
 	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
 	screens::{EndScreen, StartScreen, end_screen::GameResult},
+	write_game_save,
 };
 use cgmath::{Deg, Point3};
 use egui::Context;
@@ -26,9 +27,11 @@ const SCREEN_FILL: f32 = 0.95;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GameScreen {
 	config: Config,
+	game_save_name: GameSaveName,
 	camera: Camera,
 	ai_strategy: ComplexAIStrategy,
 	area_id: egui::Id,
+	#[serde(skip)]
 	go_to_start_screen: bool,
 	elapsed_seconds: f32,
 	phase: GamePhase,
@@ -37,11 +40,12 @@ pub struct GameScreen {
 }
 
 impl GameScreen {
-	pub fn new(config: Config) -> Self {
+	pub fn new(config: Config, game_save_name: GameSaveName) -> Self {
 		let phase = GamePhase::create_placement(config.board);
 
 		Self {
 			config,
+			game_save_name,
 			camera: Camera::new(
 				Point3::new(0.0, 20.0, 0.0),
 				Deg(CAMERA_YAW).into(),
@@ -59,17 +63,26 @@ impl GameScreen {
 		}
 	}
 
-	pub fn update(&mut self, _input: &Input, dt: f32, _frame: u64) -> Option<Screen> {
+	pub fn update(
+		&mut self,
+		_input: &Input,
+		hecs_world: &mut hecs::World,
+		dt: f32,
+		_frame: u64,
+	) -> Option<Screen> {
 		self.elapsed_seconds += dt;
 
 		if let Some(result) = self.game_result {
 			info!(Game, "Switching to EndScreen");
-			return Some(Screen::End(EndScreen::new(self.config.clone(), result)));
+			let end_screen = Screen::End(Box::new(EndScreen::new(self.config.clone(), result)));
+			return Some(end_screen);
 		}
 
 		if self.go_to_start_screen {
+			write_game_save(self, hecs_world, &self.game_save_name);
 			info!(Game, "Switching to StartScreen");
-			return Some(Screen::Start(StartScreen::new(self.config.clone())));
+			let start_screen = Screen::Start(Box::new(StartScreen::new(self.config.clone())));
+			return Some(start_screen);
 		}
 
 		None
@@ -116,7 +129,7 @@ impl GameScreen {
 			.show(ctx, |ui| {
 				ui.style_mut().interaction.selectable_labels = false;
 
-				if crate::ui::slanted_menu_button(ui, "Go to StartScreen").clicked() {
+				if crate::ui::slanted_menu_button(ui, "Save & Quit").clicked() {
 					go_to_start = true;
 				}
 

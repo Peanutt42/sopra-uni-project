@@ -257,7 +257,7 @@ impl PlacementPhase {
 
 	#[cfg(any(feature = "debug", debug_assertions))]
 	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
-		use egui::{FontFamily, RichText};
+		use egui::RichText;
 
 		let phase = match &mut game_screen.phase {
 			GamePhase::Placement(placement_phase) => placement_phase,
@@ -265,7 +265,7 @@ impl PlacementPhase {
 		};
 
 		if ui
-			.button(RichText::new("Place all ships randomly").family(FontFamily::Monospace))
+			.button(RichText::new("Place all ships randomly").monospace())
 			.clicked()
 		{
 			phase.player_board = place_ships_randomly(&game_screen.config);

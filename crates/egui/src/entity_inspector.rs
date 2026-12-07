@@ -1,8 +1,8 @@
 use crate::egui;
 use egui::{
-	Align2, AtomExt, Atoms, Button, CentralPanel, ComboBox, Context, DragValue, FontFamily, Layout,
-	Panel, Popup, PopupCloseBehavior, RichText, ScrollArea, Sides, TextEdit, TextStyle, Ui, Vec2,
-	Window, vec2,
+	Align2, AtomExt, Atoms, Button, CentralPanel, ComboBox, Context, DragValue, Layout, Panel,
+	Popup, PopupCloseBehavior, RichText, ScrollArea, Sides, TextEdit, TextStyle, Ui, Vec2, Window,
+	vec2,
 };
 use hecs::{Entity, World};
 use sphynx_hecs_component::ComponentType;
@@ -25,34 +25,32 @@ pub fn entity_inspector(
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
 ) {
-	Window::new(RichText::new("ECS Inspector").family(FontFamily::Monospace))
+	Window::new(RichText::new("ECS Inspector").monospace())
 		.resizable(true)
 		.default_size(vec2(600.0, 500.0))
 		.show(ctx, |ui| {
 			ui.horizontal(|ui| {
-				ui.heading(RichText::new("Entities").family(FontFamily::Monospace));
+				ui.heading(RichText::new("Entities").monospace());
 				ui.label(
 					RichText::new(format!("({})", world.len()))
 						.weak()
-						.family(FontFamily::Monospace),
+						.monospace(),
 				);
 			});
 			ui.add_space(4.0);
 
 			ui.horizontal(|ui| {
-				ui.label(RichText::new("Filter:").family(FontFamily::Monospace));
+				ui.label(RichText::new("Filter:").monospace());
 				ui.add(
 					TextEdit::singleline(&mut state.filter)
-						.hint_text(
-							RichText::new("Search entities...").family(FontFamily::Monospace),
-						)
+						.hint_text(RichText::new("Search entities...").monospace())
 						.desired_width(ui.available_width())
 						.font(TextStyle::Monospace),
 				);
 			});
 			if !state.filter.is_empty() {
 				if ui
-					.small_button(RichText::new("Clear").family(FontFamily::Monospace))
+					.small_button(RichText::new("Clear").monospace())
 					.clicked()
 				{
 					state.filter.clear();
@@ -108,7 +106,7 @@ fn entity_list(ui: &mut Ui, rows: &[Entity], state: &mut InspectorState) {
 						Vec2::new(ui.available_width(), row_height),
 						Button::selectable(selected, Atoms::default()).left_text(
 							RichText::new(label)
-								.family(FontFamily::Monospace)
+								.monospace()
 								.atom_align(Align2::LEFT_CENTER),
 						),
 					)
@@ -134,7 +132,7 @@ fn component_panel(
 			ui.label(
 				RichText::new("Select an entity to inspect")
 					.weak()
-					.family(FontFamily::Monospace),
+					.monospace(),
 			);
 		});
 		return;
@@ -145,29 +143,17 @@ fn component_panel(
 		state.add_component_filter.clear();
 		ui.vertical_centered(|ui| {
 			ui.add_space(60.0);
-			ui.label(
-				RichText::new("Entity no longer exists")
-					.weak()
-					.family(FontFamily::Monospace),
-			);
+			ui.label(RichText::new("Entity no longer exists").weak().monospace());
 		});
 		return;
 	}
 
 	let mut remove_entity = false;
 	ui.horizontal(|ui| {
-		ui.heading(
-			RichText::new(format!("{entity:?}"))
-				.strong()
-				.family(FontFamily::Monospace),
-		);
+		ui.heading(RichText::new(format!("{entity:?}")).strong().monospace());
 		ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
 			if ui
-				.button(
-					RichText::new("Remove Entity")
-						.strong()
-						.family(FontFamily::Monospace),
-				)
+				.button(RichText::new("Remove Entity").strong().monospace())
 				.clicked()
 			{
 				remove_entity = true;
@@ -207,11 +193,7 @@ fn component_panel(
 			if world.entity(entity).map_or(true, |e| e.is_empty()) {
 				ui.vertical_centered(|ui| {
 					ui.add_space(40.0);
-					ui.label(
-						RichText::new("No components")
-							.weak()
-							.family(FontFamily::Monospace),
-					);
+					ui.label(RichText::new("No components").weak().monospace());
 				});
 			}
 		});
@@ -224,11 +206,7 @@ fn add_component_dropdown(
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
 ) {
-	let button = Button::new(
-		RichText::new("+ Add Component")
-			.strong()
-			.family(FontFamily::Monospace),
-	);
+	let button = Button::new(RichText::new("+ Add Component").strong().monospace());
 	let resp = ui.add(button);
 	let popup_id = Popup::default_response_id(&resp);
 	if resp.clicked() {
@@ -264,7 +242,7 @@ fn add_component_dropdown(
 					}
 					available += 1;
 					if ui
-						.selectable_label(false, RichText::new(name).family(FontFamily::Monospace))
+						.selectable_label(false, RichText::new(name).monospace())
 						.clicked()
 					{
 						(component_type.insert_default)(world, entity);
@@ -273,11 +251,7 @@ fn add_component_dropdown(
 					}
 				}
 				if available == 0 {
-					ui.label(
-						RichText::new("No components available")
-							.weak()
-							.family(FontFamily::Monospace),
-					);
+					ui.label(RichText::new("No components available").weak().monospace());
 				}
 			});
 		});
@@ -334,17 +308,9 @@ impl<'a> ComponentUi<'a> {
 		let ui = self.content_ui();
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
-			ui.label(
-				RichText::new(field_name)
-					.strong()
-					.family(FontFamily::Monospace),
-			);
+			ui.label(RichText::new(field_name).strong().monospace());
 			if pending_field.is_some() {
-				ui.label(
-					RichText::new(type_name)
-						.weak()
-						.family(FontFamily::Monospace),
-				);
+				ui.label(RichText::new(type_name).weak().monospace());
 			}
 		});
 		self.depth += 1;
@@ -382,7 +348,7 @@ impl VisitorMut for ComponentUi<'_> {
 						Button::new((
 							RichText::new(format!("{marker} {name}"))
 								.strong()
-								.family(FontFamily::Monospace),
+								.monospace(),
 							egui::Atom::grow(),
 						))
 						.frame(false),
@@ -390,10 +356,8 @@ impl VisitorMut for ComponentUi<'_> {
 					.clicked()
 				},
 				|ui| {
-					ui.small_button(RichText::new("x").family(FontFamily::Monospace))
-						.on_hover_text(
-							RichText::new("Remove component").family(FontFamily::Monospace),
-						)
+					ui.small_button(RichText::new("x").monospace())
+						.on_hover_text(RichText::new("Remove component").monospace())
 						.clicked()
 				},
 			)
@@ -474,11 +438,7 @@ impl VisitorMut for ComponentUi<'_> {
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
 			if let Some(field) = field {
-				ui.label(
-					RichText::new(format!("{field}:"))
-						.strong()
-						.family(FontFamily::Monospace),
-				);
+				ui.label(RichText::new(format!("{field}:")).strong().monospace());
 			}
 
 			match value {
@@ -526,11 +486,7 @@ impl VisitorMut for ComponentUi<'_> {
 					let _ = ui.add(DragValue::new(value).speed(0.001));
 				}
 				ValueMut::Str(value) => {
-					let _ = ui.label(
-						RichText::new(value.to_string())
-							.strong()
-							.family(FontFamily::Monospace),
-					);
+					let _ = ui.label(RichText::new(value.to_string()).strong().monospace());
 				}
 				ValueMut::String(value) => {
 					let _ = ui.add(
@@ -542,15 +498,13 @@ impl VisitorMut for ComponentUi<'_> {
 				ValueMut::Enum(mut value) => {
 					let variants = value.variants;
 					ComboBox::from_id_salt(ui.next_auto_id())
-						.selected_text(
-							RichText::new(variants[value.selected]).family(FontFamily::Monospace),
-						)
+						.selected_text(RichText::new(variants[value.selected]).monospace())
 						.show_ui(ui, |ui| {
 							for (index, variant) in variants.iter().enumerate() {
 								if ui
 									.selectable_label(
 										index == value.selected,
-										RichText::new(*variant).family(FontFamily::Monospace),
+										RichText::new(*variant).monospace(),
 									)
 									.clicked()
 								{
