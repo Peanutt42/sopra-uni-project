@@ -1,7 +1,9 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_rendering::{Camera, GpuContext, Renderer};
+use web_time::{Duration, Instant};
 
 pub mod hot_reload_api;
 
@@ -11,7 +13,9 @@ pub use screens::Screen;
 pub mod ui;
 
 pub mod rendering;
-use rendering::Assets;
+
+mod assets;
+pub use assets::Assets;
 
 mod validation;
 pub use validation::{
@@ -28,6 +32,14 @@ pub use config::{
 	BoardSize, Config, ConfigValidationError, LightningEventConfig, LoadConfigError, ShipConfig,
 	WSServerConfig,
 };
+
+mod game_save;
+use game_save::{
+	GameSaveFormat, GameSaveName, collect_game_saves, delete_game_save, read_game_save,
+	write_game_save,
+};
+
+mod platform;
 
 mod ship;
 pub use ship::{Orientation, Position, Ship, ShipType};
@@ -47,17 +59,18 @@ pub const VERSION: u64 = 1;
 pub struct Game {
 	pub screen: Screen,
 	pub world: hecs::World,
-	pub spawn_counter: u32,
 	pub assets: Assets,
+	pub background_loop_start: Option<Instant>,
 }
 
 /// represents the serialized game state needed when hot-reloading (different from the actual game
 /// saving mechanic!)
 pub struct SerializedGame {
-	pub spawn_counter: u32,
-	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot,
+	/// hot-reload-persistent
+	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot<String>,
 	pub serialized_screen: serde_json::Value,
 	pub assets: Assets,
+	pub background_loop_started: bool,
 }
 
 pub fn game_create(gpu_context: &mut GpuContext) -> Game {
@@ -69,18 +82,50 @@ pub fn game_create(gpu_context: &mut GpuContext) -> Game {
 
 	Game {
 		world,
-		spawn_counter: 0,
 		screen: Screen::create_default(config),
 		assets,
+		background_loop_start: None,
 	}
 }
 
 /// returns whether the game should continue running
-pub fn game_update(game: &mut Game, input: &Input, dt: f32, frame: u64) -> bool {
+pub fn game_update(
+	game: &mut Game,
+	input: &Input,
+	audio: Option<&AudioManager>,
+	dt: f32,
+	frame: u64,
+) -> bool {
 	game.assets.water.update(dt);
 
+	if let Some(audio) = audio {
+		let background_loop_player = audio.get_background_loop_player();
+
+		if background_loop_player.empty() {
+			background_loop_player.set_volume(0.0); // gets increased later
+			background_loop_player.append(Assets::get_storm_at_sea_background_loop());
+
+			game.background_loop_start = Some(Instant::now());
+		} else {
+			let background_play_time = game
+				.background_loop_start
+				.map(|s| s.elapsed())
+				.unwrap_or(Duration::ZERO);
+			// takes 2 seconds to reach full volume
+			let background_volume = background_play_time
+				.min(Duration::from_secs(2))
+				.as_secs_f32()
+				/ 2.0;
+
+			background_loop_player.set_volume(background_volume);
+		}
+	}
+
 	let mut continue_running = true;
-	if let Some(new_screen) = game.screen.update(&mut continue_running, input, dt, frame) {
+	if let Some(new_screen) =
+		game.screen
+			.update(&mut continue_running, input, &mut game.world, dt, frame)
+	{
 		game.screen = new_screen;
 	}
 	continue_running

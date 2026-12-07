@@ -4,17 +4,31 @@ use egui::{
 	Vec2, WidgetText, vec2,
 };
 
-const BUTTON_SIZE: Vec2 = Vec2 { x: 400.0, y: 75.0 };
-const BUTTON_COLOR_PRESSED: Color32 = Color32::from_rgb(40, 80, 130);
-const BUTTON_COLOR_HOVERED: Color32 = Color32::from_rgb(70, 130, 200);
-const BUTTON_COLOR_NORMAL: Color32 = Color32::from_rgb(35, 65, 100);
 const OUTLINE_WIDTH: f32 = 5.0;
 const FOCUS_RING_OFFSET: f32 = 3.0;
 const FOCUS_RING_WIDTH: f32 = 7.5;
 const SLANT_ANGLE: Deg<f32> = Deg(20.0);
 
 pub fn slanted_menu_button(ui: &mut Ui, text: &str) -> Response {
-	let (rect, response) = ui.allocate_exact_size(BUTTON_SIZE, Sense::click());
+	slanted_menu_button_custom(
+		ui,
+		text,
+		Vec2 { x: 400.0, y: 75.0 },
+		Color32::from_rgb(35, 65, 100),
+		Color32::from_rgb(40, 80, 130),
+		Color32::from_rgb(70, 130, 200),
+	)
+}
+
+pub fn slanted_menu_button_custom(
+	ui: &mut Ui,
+	text: &str,
+	button_size: Vec2,
+	color: Color32,
+	pressed_color: Color32,
+	hovered_color: Color32,
+) -> Response {
+	let (rect, response) = ui.allocate_exact_size(button_size, Sense::click());
 
 	let painter = ui.painter();
 
@@ -24,11 +38,11 @@ pub fn slanted_menu_button(ui: &mut Ui, text: &str) -> Response {
 	let points = get_slanted_rect_points(rect, slant_amount);
 
 	let color = if response.is_pointer_button_down_on() {
-		BUTTON_COLOR_PRESSED
+		pressed_color
 	} else if response.hovered() {
-		BUTTON_COLOR_HOVERED
+		hovered_color
 	} else {
-		BUTTON_COLOR_NORMAL
+		color
 	};
 
 	if response.has_focus() {

@@ -6,15 +6,15 @@ use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
 use sphynx_rendering::{Camera, Renderer};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub enum Screen {
-	Start(StartScreen),
+	Start(Box<StartScreen>),
 	Game(Box<GameScreen>),
-	End(EndScreen),
+	End(Box<EndScreen>),
 }
 impl Screen {
 	pub fn create_default(config: Config) -> Self {
-		Self::Start(StartScreen::new(config))
+		Self::Start(Box::new(StartScreen::new(config)))
 	}
 
 	/// updates the screen and returns a new screen optionally if the screen should change
@@ -22,12 +22,13 @@ impl Screen {
 		&mut self,
 		continue_running: &mut bool,
 		input: &Input,
+		hecs_world: &mut hecs::World,
 		dt: f32,
 		frame: u64,
 	) -> Option<Screen> {
 		match self {
-			Self::Start(start) => start.update(continue_running, input, dt, frame),
-			Self::Game(game) => game.update(input, dt, frame),
+			Self::Start(start) => start.update(continue_running, input, hecs_world, dt, frame),
+			Self::Game(game) => game.update(input, hecs_world, dt, frame),
 			Self::End(end) => end.update(input, dt, frame),
 		}
 	}

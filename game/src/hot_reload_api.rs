@@ -2,9 +2,11 @@
 #![allow(clippy::missing_safety_doc)]
 
 use crate::{Config, Game, Screen, SerializedGame};
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::error;
 use sphynx_rendering::{GpuContext, Renderer};
+use web_time::Instant;
 
 /// creates external game structure
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
@@ -24,6 +26,7 @@ pub unsafe fn sphynx_engine_game_destroy(game: *mut Game) {
 pub unsafe fn sphynx_engine_game_update(
 	game: *mut Game,
 	input: &Input,
+	audio: Option<&AudioManager>,
 	dt: f32,
 	frame: u64,
 ) -> bool {
@@ -31,7 +34,7 @@ pub unsafe fn sphynx_engine_game_update(
 
 	let game = unsafe { &mut *game };
 
-	crate::game_update(game, input, dt, frame)
+	crate::game_update(game, input, audio, dt, frame)
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
@@ -90,12 +93,12 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 		}
 	};
 
-	match sphynx_hecs_component::serialization::serialize(&game.world) {
+	match sphynx_hecs_component::serialization::serialize_snapshot::<String>(&game.world) {
 		Ok(world_snapshot) => SerializedGame {
-			spawn_counter: game.spawn_counter,
 			world_snapshot,
 			serialized_screen,
 			assets: game.assets,
+			background_loop_started: game.background_loop_start.is_some(),
 		},
 		Err(err) => {
 			panic!("[GAME] failed to serialize world before reload: {err}");
@@ -122,26 +125,31 @@ pub fn sphynx_engine_game_deserialize(
 		}
 	};
 
-	let world =
-		match sphynx_hecs_component::serialization::deserialize(serialized_game.world_snapshot) {
-			Ok(world) => world,
-			Err(e) => {
-				error!(
-					Game,
-					"failed to deserialize game snapshot from before hot reloading, \
+	let world = match sphynx_hecs_component::serialization::deserialize_snapshot(
+		serialized_game.world_snapshot,
+	) {
+		Ok(world) => world,
+		Err(e) => {
+			error!(
+				Game,
+				"failed to deserialize game snapshot from before hot reloading, \
 					starting with an empty world: {e}"
-				);
-				hecs::World::new()
-			}
-		};
+			);
+			hecs::World::new()
+		}
+	};
 
 	let game = Game {
 		world,
-		spawn_counter: serialized_game.spawn_counter,
 		screen,
 		// the mesh lives in the engine registry, so the handle survives the
 		// game library being unloaded and reloaded
 		assets: serialized_game.assets,
+		background_loop_start: if serialized_game.background_loop_started {
+			Some(Instant::now())
+		} else {
+			None
+		},
 	};
 
 	Box::into_raw(Box::new(game))

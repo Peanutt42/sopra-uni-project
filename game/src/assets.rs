@@ -1,3 +1,6 @@
+use std::io::Cursor;
+
+use rodio::{Decoder, decoder::LoopedDecoder};
 use serde::{Deserialize, Serialize};
 use sphynx_rendering::{
 	BindGroupHandle, Camera, GpuContext, InstanceBuffer, InstanceBufferHandle, MeshHandle,
@@ -8,6 +11,9 @@ use sphynx_rendering::{
 use crate::rendering::Water;
 
 const DEFAULT_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "default");
+
+const STORM_AT_SEA_BACKGROUND_LOOP: &[u8] =
+	include_bytes!("../../assets/audio/storm_at_sea_looping.ogg");
 
 /// all gpu assets created by the game at the start, resources are owned by the engine
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
@@ -58,7 +64,7 @@ impl Assets {
 		);
 
 		let (ship, ship_bounds) = load_centered_glb_model(
-			include_bytes!("../../../assets/models/demo_ship/demo_ship.glb") as &[u8],
+			include_bytes!("../../assets/models/demo_ship/demo_ship.glb") as &[u8],
 			gpu_context.device(),
 		)
 		.expect("failed to load ship model");
@@ -81,5 +87,10 @@ impl Assets {
 			light_uniform,
 			water,
 		}
+	}
+
+	pub fn get_storm_at_sea_background_loop() -> LoopedDecoder<Cursor<&'static [u8]>> {
+		Decoder::new_looped(Cursor::new(STORM_AT_SEA_BACKGROUND_LOOP))
+			.expect("failed to load storm at sea background loop ogg file contents")
 	}
 }

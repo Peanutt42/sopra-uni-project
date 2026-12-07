@@ -1,0 +1,9 @@
+FILE: storm_at_sea_looping.ogg
+
+SOURCE: https://pixabay.com/sound-effects/nature-stormatseamp3-14744/
+
+LICENSE: Pixabay Content License: https://pixabay.com/service/license-summary/
+
+MODIFICATIONS:
+- made audio seamlessly loop by fading both ends and adding start to end and end to start so they interlace
+- export as .ogg (original was .mp3) for file size

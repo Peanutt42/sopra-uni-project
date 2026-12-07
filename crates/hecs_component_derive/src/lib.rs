@@ -63,7 +63,7 @@ pub fn derive_hecs_component(input: TokenStream) -> TokenStream {
 				batch_type.add::<#name>();
 			}
 
-			fn serialize_column(
+			fn serialize_column_json_str(
 				archetype: &hecs::Archetype,
 			) -> serde_json::Result<::std::string::String> {
 				let Some(column) = archetype.get::<&#name>() else {
@@ -74,11 +74,38 @@ pub fn derive_hecs_component(input: TokenStream) -> TokenStream {
 				serde_json::to_string(&*column)
 			}
 
-			fn deserialize_column(
+			fn deserialize_column_json_str(
 				components: &str,
 				batch: &mut hecs::ColumnBatchBuilder,
 			) -> serde_json::Result<()> {
 				let values: ::std::vec::Vec<#name> = serde_json::from_str(components)?;
+				let mut writer = batch
+					.writer::<#name>()
+					.ok_or_else(|| serde::de::Error::custom(
+						format!("component type {} was not added to the column batch", type_name())
+					))?;
+				for value in values {
+					let _ = writer.push(value);
+				}
+				::std::result::Result::Ok(())
+			}
+
+			fn serialize_column_json_value(
+				archetype: &hecs::Archetype,
+			) -> serde_json::Result<serde_json::Value> {
+				let Some(column) = archetype.get::<&#name>() else {
+					return ::std::result::Result::Err(serde::ser::Error::custom(
+						format!("archetype does not have the {} component type", type_name())
+					));
+				};
+				serde_json::to_value(&*column)
+			}
+
+			fn deserialize_column_json_value(
+				components: serde_json::Value,
+				batch: &mut hecs::ColumnBatchBuilder,
+			) -> serde_json::Result<()> {
+				let values: ::std::vec::Vec<#name> = serde_json::from_value(components)?;
 				let mut writer = batch
 					.writer::<#name>()
 					.ok_or_else(|| serde::de::Error::custom(
@@ -132,8 +159,10 @@ pub fn derive_hecs_component(input: TokenStream) -> TokenStream {
 					has,
 					has_entity,
 					add_to_batch_type,
-					serialize: serialize_column,
-					deserialize: deserialize_column,
+					serialize_json_str: serialize_column_json_str,
+					deserialize_json_str: deserialize_column_json_str,
+					serialize_json_value: serialize_column_json_value,
+					deserialize_json_value: deserialize_column_json_value,
 					visit,
 					visit_mut,
 					insert_default,

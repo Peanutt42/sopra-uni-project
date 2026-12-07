@@ -56,8 +56,8 @@ serve-web *extra_args:
 
 # Run clippy on the entire project using the wasm target
 check-web *extra_args:
-	CARGO_BUILD_WARNINGS="deny" cargo clippy --all --target wasm32-unknown-unknown {{ extra_args }}
+	CARGO_BUILD_WARNINGS="deny" cargo clippy --all --exclude sopra_ship_happens --target wasm32-unknown-unknown {{ extra_args }}
 
 # Run clippy on the entire project with every possible feature combination (except for hot-reload which is unsupported) using the wasm target. requires cargo-hack
 check-web-all *extra_args:
-	CARGO_BUILD_WARNINGS="deny" cargo hack --feature-powerset --all --exclude-features hot-reload clippy --target wasm32-unknown-unknown {{ extra_args }}
+	CARGO_BUILD_WARNINGS="deny" cargo hack --all --feature-powerset --exclude-features hot-reload --exclude sopra_ship_happens clippy --target wasm32-unknown-unknown {{ extra_args }}

@@ -1,5 +1,5 @@
-use egui::Context;
 use egui::text_selection::LabelSelectionState;
+use egui::{Context, FontInsert, InsertFontFamily};
 use egui_wgpu::wgpu::{
 	CommandEncoder, Device, Queue, StoreOp, SurfaceConfiguration, TextureFormat, TextureView,
 };
@@ -43,6 +43,9 @@ impl EguiRenderer {
 		window: Arc<Window>,
 	) -> EguiRenderer {
 		let egui_context = Context::default();
+
+		Self::replace_fonts(&egui_context);
+		Self::add_font(&egui_context);
 
 		let egui_state = egui_winit::State::new(
 			egui_context,
@@ -186,5 +189,72 @@ impl EguiRenderer {
 		}
 
 		self.frame_started = false;
+	}
+
+	const CLICKUPER_FONT_BYTES: &[u8] = include_bytes!("../../../assets/fonts/Clickuper.ttf");
+	const CLICKUPER_FONT_NAME: &str = "Clickuper";
+
+	#[cfg(any(feature = "debug", debug_assertions))]
+	const JETBRAINSMONO_FONT_BYTES: &[u8] =
+		include_bytes!("../../../assets/fonts/JetBrainsMono-2.304/JetBrainsMono-Regular.ttf");
+	#[cfg(any(feature = "debug", debug_assertions))]
+	const JETBRAINSMONO_FONT_NAME: &str = "JetBrainsMono";
+
+	// add_font and replace_fonts from <https://github.com/emilk/egui/blob/main/examples/custom_font/src/main.rs>
+	fn add_font(ctx: &egui::Context) {
+		ctx.add_font(FontInsert::new(
+			Self::CLICKUPER_FONT_NAME,
+			egui::FontData::from_static(Self::CLICKUPER_FONT_BYTES),
+			vec![InsertFontFamily {
+				family: egui::FontFamily::Proportional,
+				priority: egui::epaint::text::FontPriority::Highest,
+			}],
+		));
+
+		#[cfg(any(feature = "debug", debug_assertions))]
+		ctx.add_font(FontInsert::new(
+			Self::JETBRAINSMONO_FONT_NAME,
+			egui::FontData::from_static(Self::JETBRAINSMONO_FONT_BYTES),
+			vec![InsertFontFamily {
+				family: egui::FontFamily::Monospace,
+				priority: egui::epaint::text::FontPriority::Highest,
+			}],
+		));
+	}
+
+	fn replace_fonts(ctx: &egui::Context) {
+		let mut fonts = egui::FontDefinitions::default();
+
+		fonts.font_data.insert(
+			Self::CLICKUPER_FONT_NAME.to_owned(),
+			std::sync::Arc::new(egui::FontData::from_static(Self::CLICKUPER_FONT_BYTES)),
+		);
+
+		#[cfg(any(feature = "debug", debug_assertions))]
+		fonts.font_data.insert(
+			Self::JETBRAINSMONO_FONT_NAME.to_owned(),
+			std::sync::Arc::new(egui::FontData::from_static(Self::JETBRAINSMONO_FONT_BYTES)),
+		);
+
+		fonts
+			.families
+			.entry(egui::FontFamily::Proportional)
+			.or_default()
+			.insert(0, Self::CLICKUPER_FONT_NAME.to_owned());
+
+		fonts
+			.families
+			.entry(egui::FontFamily::Monospace)
+			.or_default()
+			.push(Self::CLICKUPER_FONT_NAME.to_owned());
+
+		#[cfg(any(feature = "debug", debug_assertions))]
+		fonts
+			.families
+			.entry(egui::FontFamily::Monospace)
+			.or_default()
+			.insert(0, Self::JETBRAINSMONO_FONT_NAME.to_owned());
+
+		ctx.set_fonts(fonts);
 	}
 }

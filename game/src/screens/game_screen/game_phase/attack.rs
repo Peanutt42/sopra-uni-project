@@ -18,7 +18,7 @@ use web_time::{Duration, Instant};
 const AI_THINK_DELAY: Duration = Duration::from_secs(1);
 
 #[cfg(any(feature = "debug", debug_assertions))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct DebugInfo {
 	cheat_show_enemy_ships: bool,
 	show_ai_heatmap: bool,
@@ -36,6 +36,7 @@ pub struct AttackPhase {
 	#[serde(skip)]
 	ai_timeout: Option<Instant>,
 	#[cfg(any(feature = "debug", debug_assertions))]
+	#[serde(skip)]
 	debug_info: DebugInfo,
 }
 
@@ -279,17 +280,19 @@ impl AttackPhase {
 
 	#[cfg(any(feature = "debug", debug_assertions))]
 	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		use egui::RichText;
+
 		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
 			return;
 		};
 
 		ui.checkbox(
 			&mut attack_phase.debug_info.cheat_show_enemy_ships,
-			"Cheat show enemy ships",
+			RichText::new("Cheat show enemy ships").monospace(),
 		);
 		ui.checkbox(
 			&mut attack_phase.debug_info.show_ai_heatmap,
-			"Debug show AI heatmap",
+			RichText::new("Debug show AI heatmap").monospace(),
 		);
 	}
 
