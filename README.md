@@ -56,6 +56,7 @@ Dependencies for compiling:
 
 - cargo and rustc: 1.97.1 or newer, latest stable or nightly works (nightly is required for faster dev builds using `./.cargo/fast_dev_config.toml`, i test on `rustc 1.102.0-nightly`)
 - pkgconfig
+- alsa (alsa, alsa-lib, alsa-dev, depending on your package manager)
 
 Runtime dependencies:
 

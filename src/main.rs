@@ -38,6 +38,7 @@ fn main() -> Result<(), EngineError> {
 mod game_lib {
 	// needed for the proc-macro magic
 	use game::{Game, SerializedGame};
+	use sphynx_audio::AudioManager;
 	use sphynx_input::Input;
 	use sphynx_rendering::{GpuContext, Renderer};
 

@@ -1,0 +1,8 @@
+[package]
+name = "sphynx_audio"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sphynx_logging = { workspace = true }
+rodio = { workspace = true }
