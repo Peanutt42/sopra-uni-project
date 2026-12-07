@@ -2,6 +2,7 @@
 #![allow(clippy::missing_safety_doc)]
 
 use crate::{Config, Game, Screen, SerializedGame};
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::error;
 use sphynx_rendering::{GpuContext, Renderer};
@@ -24,6 +25,7 @@ pub unsafe fn sphynx_engine_game_destroy(game: *mut Game) {
 pub unsafe fn sphynx_engine_game_update(
 	game: *mut Game,
 	input: &Input,
+	audio: Option<&AudioManager>,
 	dt: f32,
 	frame: u64,
 ) -> bool {
@@ -31,7 +33,7 @@ pub unsafe fn sphynx_engine_game_update(
 
 	let game = unsafe { &mut *game };
 
-	crate::game_update(game, input, dt, frame)
+	crate::game_update(game, input, audio, dt, frame)
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]

@@ -1,5 +1,6 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_rendering::{Camera, GpuContext, Renderer};
 
@@ -11,7 +12,9 @@ pub use screens::Screen;
 pub mod ui;
 
 pub mod rendering;
-use rendering::Assets;
+
+mod assets;
+pub use assets::Assets;
 
 mod validation;
 pub use validation::{
@@ -76,8 +79,22 @@ pub fn game_create(gpu_context: &mut GpuContext) -> Game {
 }
 
 /// returns whether the game should continue running
-pub fn game_update(game: &mut Game, input: &Input, dt: f32, frame: u64) -> bool {
+pub fn game_update(
+	game: &mut Game,
+	input: &Input,
+	audio: Option<&AudioManager>,
+	dt: f32,
+	frame: u64,
+) -> bool {
 	game.assets.water.update(dt);
+
+	if let Some(audio) = audio
+		&& audio.get_background_loop_player().empty()
+	{
+		audio
+			.get_background_loop_player()
+			.append(Assets::get_storm_at_sea_background_loop());
+	}
 
 	let mut continue_running = true;
 	if let Some(new_screen) = game.screen.update(&mut continue_running, input, dt, frame) {

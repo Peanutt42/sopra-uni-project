@@ -72,6 +72,8 @@
           libxcursor
           libxrandr
           libxi
+
+          alsa-lib
         ];
       depsFor = pkgs: {
         nativeBuildInputs = with pkgs; [
