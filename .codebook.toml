@@ -73,6 +73,7 @@ words = [
 	"renderers",
 	"renderpass",
 	"renderpipeline",
+	"rodio",
 	"rpass",
 	"rustfmt",
 	"sccache",

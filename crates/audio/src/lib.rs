@@ -1,5 +1,8 @@
-use rodio::{MixerDeviceSink, Player};
-use sphynx_logging::info;
+use rodio::{
+	MixerDeviceSink, Player,
+	cpal::{self, traits::HostTrait},
+};
+use sphynx_logging::{error, info};
 
 pub struct AudioManager {
 	#[allow(unused)]
@@ -13,13 +16,22 @@ impl Default for AudioManager {
 }
 impl AudioManager {
 	pub fn new() -> Self {
-		let mut device = rodio::DeviceSinkBuilder::open_default_sink()
-			.expect("failed to open default audio output");
+		let default_device = cpal::default_host()
+			.default_output_device()
+			.expect("failed to find default audio output device");
+
+		let mut device = rodio::DeviceSinkBuilder::from_device(default_device)
+			.expect("failed to find parameter for default audio output device")
+			.with_error_callback(move |e| {
+				error!(Audio, "rodio error: {e}");
+			})
+			.open_sink_or_fallback()
+			.expect("failed to open default audio output device");
 		device.log_on_drop(false); // bound to AudioManager
 
 		let cfg = device.config();
 		info!(
-			Game,
+			Audio,
 			"Audio device: channels={}, rate={}, format={}",
 			cfg.channel_count(),
 			cfg.sample_rate(),

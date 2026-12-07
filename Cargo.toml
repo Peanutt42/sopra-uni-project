@@ -68,6 +68,7 @@ game = { path = "game" }
 hecs = { workspace = true }
 hot-lib-reloader = { workspace = true, optional = true }
 sphynx_core = { workspace = true }
+sphynx_audio = { workspace = true }
 sphynx_hecs_component = { workspace = true }
 sphynx_hecs_component_derive = { workspace = true }
 sphynx_input = { workspace = true }
