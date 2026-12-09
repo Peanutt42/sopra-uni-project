@@ -1,4 +1,16 @@
+<!-- markdownlint-disable html -->
+
 # Sopra versenken - Ship happens (hennig-peter)
+
+<br>
+
+<div align="center">
+ <img src="./assets/icon_full_res.png" alt="sopra logo" width="200px" height="200px">
+</div>
+
+<br>
+
+This project is under the [MIT LICENSE](./LICENSE).
 
 All third-party licenses are listed in [assets/LICENSES.md](./assets/LICENSES.md).
 
