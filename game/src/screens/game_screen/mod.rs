@@ -86,8 +86,10 @@ impl GameScreen {
 		}
 
 		if let GamePhase::Attack(attack_phase) = &mut self.phase
-			&& let Some(result) = attack_phase.update(&self.config)
-		{
+			&& let Some(result) = attack_phase.update(
+				#[cfg(any(feature = "debug", debug_assertions))]
+				&self.config,
+			) {
 			self.game_result = Some(result);
 		}
 

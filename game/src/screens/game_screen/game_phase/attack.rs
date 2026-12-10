@@ -332,7 +332,10 @@ impl AttackPhase {
 		);
 	}
 
-	pub fn update(&mut self, config: &Config) -> Option<GameResult> {
+	pub fn update(
+		&mut self,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
+	) -> Option<GameResult> {
 		if let Some(query) = &mut self.thunder_query
 			&& let Some(result) = query.poll()
 		{
@@ -342,9 +345,12 @@ impl AttackPhase {
 						Game,
 						"thunder event responses from server: {first_response:?} (on enemy field), {second_response:?} (on player field)"
 					);
-					if let Some(result) =
-						self.handle_thunder_response(first_response, second_response, config)
-					{
+					if let Some(result) = self.handle_thunder_response(
+						first_response,
+						second_response,
+						#[cfg(any(feature = "debug", debug_assertions))]
+						config,
+					) {
 						return Some(result);
 					}
 				}
@@ -487,7 +493,7 @@ impl AttackPhase {
 		&mut self,
 		first_response: crate::thunder::Response,
 		second_response: crate::thunder::Response,
-		config: &Config,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		for cell in first_response.get_affected_cells(&self.enemy_board.board_size()) {
 			if !self.enemy_board.was_cell_attacked(cell)
