@@ -38,17 +38,42 @@ pub enum AttackError {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BoardState {
-	pub board_size: BoardSize,
-	pub attacked_cells: HashSet<Position>,
-	pub ships: Vec<Ship>,
+	board_size: BoardSize,
+	cells_attacked_by_player: HashSet<Position>,
+	cells_attacked_by_thunder: HashSet<Position>,
+	ships: Vec<Ship>,
 }
 impl BoardState {
 	pub fn new(board_size: BoardSize) -> Self {
 		Self {
 			board_size,
-			attacked_cells: HashSet::new(),
+			cells_attacked_by_player: HashSet::new(),
+			cells_attacked_by_thunder: HashSet::new(),
 			ships: Vec::new(),
 		}
+	}
+
+	pub fn board_size(&self) -> BoardSize {
+		self.board_size
+	}
+
+	pub fn ships(&self) -> &Vec<Ship> {
+		&self.ships
+	}
+
+	pub fn ships_mut(&mut self) -> &mut Vec<Ship> {
+		&mut self.ships
+	}
+
+	pub fn set_ships(&mut self, ships: Vec<Ship>) {
+		self.ships = ships;
+	}
+
+	pub fn get_attacked_cells(&self) -> impl Iterator<Item = Position> {
+		self.cells_attacked_by_player
+			.iter()
+			.chain(self.cells_attacked_by_thunder.iter())
+			.copied()
 	}
 
 	/// returns HashMap of position to index of ship. no entry if no occupancy
@@ -75,8 +100,8 @@ impl BoardState {
 		None
 	}
 
-	pub fn get_sunken_ship_at(&self, cell: Position) -> Option<&Ship> {
-		if !self.attacked_cells.contains(&cell) {
+	pub fn get_attacked_ship_at(&self, cell: Position) -> Option<&Ship> {
+		if !self.was_cell_attacked(cell) {
 			return None;
 		}
 
@@ -91,13 +116,16 @@ impl BoardState {
 
 	/// marks the cell as attacked and returns the resulting state. returns None on invalid cell
 	/// position
-	pub fn attack(&mut self, cell: Position) -> Result<CellState, AttackError> {
+	pub fn attack(&mut self, cell: Position, was_thunder: bool) -> Result<CellState, AttackError> {
 		if self.in_bounds(cell) {
-			if self.attacked_cells.contains(&cell) {
+			if self.was_cell_attacked(cell) {
 				return Err(AttackError::CellWasAlreadyAttacked);
 			}
-			// ignored if cell is already attacked, not our problem
-			self.attacked_cells.insert(cell);
+			if was_thunder {
+				self.cells_attacked_by_thunder.insert(cell);
+			} else {
+				self.cells_attacked_by_player.insert(cell);
+			}
 		}
 
 		self.get_cell_state(cell).ok_or(AttackError::OutOfBounds {
@@ -108,7 +136,7 @@ impl BoardState {
 
 	pub fn is_ship_sunken(&self, ship: &Ship) -> bool {
 		ship.occupied_cells()
-			.all(|cell| self.attacked_cells.contains(&cell))
+			.all(|cell| self.was_cell_attacked(cell))
 	}
 
 	pub fn all_ships_sunk(&self) -> bool {
@@ -156,19 +184,27 @@ impl BoardState {
 				== 0
 	}
 
+	pub fn was_cell_attacked(&self, cell: Position) -> bool {
+		self.cells_attacked_by_player.contains(&cell)
+			|| self.cells_attacked_by_thunder.contains(&cell)
+	}
+
 	/// returns None on invalid cell position
 	pub fn get_cell_state(&self, cell: Position) -> Option<CellState> {
 		if !self.in_bounds(cell) {
 			return None;
 		}
 
-		Some(match self.get_sunken_ship_at(cell) {
+		Some(match self.get_attacked_ship_at(cell) {
 			Some(ship) => {
 				if self.is_ship_sunken(ship) {
 					CellState::SunkenShip
-				} else {
-					// TODO: add support for cells hit by thunder event
+				} else if self.cells_attacked_by_thunder.contains(&cell) {
+					CellState::ShipHitByThunder
+				} else if self.cells_attacked_by_player.contains(&cell) {
 					CellState::ShipHitByPlayer
+				} else {
+					CellState::Water
 				}
 			}
 			None => CellState::Water,

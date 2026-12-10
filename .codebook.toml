@@ -33,6 +33,7 @@ words = [
 	"direnv",
 	"egui",
 	"egui's",
+	"ewebsock",
 	"fetchurl",
 	"fieldless",
 	"fileset",

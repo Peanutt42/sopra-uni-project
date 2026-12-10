@@ -67,7 +67,7 @@ impl PlacementPhase {
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.board_size, true);
+		let layout = BoardLayout::new(self.player_board.board_size(), true);
 		let instances = ship_inventory(&game_screen.config, &self.player_board);
 		let hidden_instance = match (&self.drag_state, &self.preview) {
 			(Some(DragState::New { instance_id, .. }), Some(_)) => Some(*instance_id),
@@ -80,7 +80,7 @@ impl PlacementPhase {
 		};
 
 		let mut ship_transforms: Vec<Transform> = Vec::new();
-		for (index, ship) in self.player_board.ships.iter().enumerate() {
+		for (index, ship) in self.player_board.ships().iter().enumerate() {
 			if Some(index) == hidden_ship {
 				continue;
 			}
@@ -178,7 +178,7 @@ impl PlacementPhase {
 			}
 			if confirm {
 				let player_board = phase.player_board.clone();
-				let player_placements = player_board.ships.clone();
+				let player_placements = player_board.ships().clone();
 
 				validate_ship_placement(&game_screen.config, player_placements)
 					.expect("the game ui should never allow invalid placements to be made");
@@ -192,8 +192,20 @@ impl PlacementPhase {
 				let enemy_board = validate_ship_placement(&game_screen.config, enemy_placements)
 					.expect("the ai enemy shall never produce invalid ship placements");
 
-				game_screen.phase =
-					GamePhase::Attack(AttackPhase::new(player_board, enemy_board, starting_side));
+				let thunder_server_url = game_screen.config.server.url.clone();
+				let thunder_event_starting_round = if game_screen.config.lightning_event.enabled {
+					Some(game_screen.config.lightning_event.start_round)
+				} else {
+					None
+				};
+
+				game_screen.phase = GamePhase::Attack(Box::new(AttackPhase::new(
+					player_board,
+					enemy_board,
+					starting_side,
+					thunder_server_url,
+					thunder_event_starting_round,
+				)));
 				return;
 			}
 		}
@@ -338,7 +350,7 @@ pub fn ship_inventory(config: &Config, board: &BoardState) -> Vec<ShipInstance> 
 
 	for (&ship_type, &amount) in config.ship_amounts.iter() {
 		let placed = board
-			.ships
+			.ships()
 			.iter()
 			.filter(|ship| ship.ship_type() == ship_type)
 			.count()
@@ -387,7 +399,7 @@ pub fn update_input(
 		return;
 	};
 
-	let orientation = board.ships[ship_index].orientation();
+	let orientation = board.ships()[ship_index].orientation();
 	*state = Some(DragState::Placed {
 		ship_index,
 		grab_index,
@@ -421,13 +433,13 @@ fn rotate_ship(
 		return;
 	};
 
-	let ship = &board.ships[ship_index];
+	let ship = &board.ships()[ship_index];
 	let ship_type = ship.ship_type();
 	let new_orientation = ship.orientation().turn_cw();
 	let start = start_for_pointer(cell, new_orientation, grab_index);
 
 	if board.can_place(ship_type, start, new_orientation, Some(ship_index)) {
-		let ship = &mut board.ships[ship_index];
+		let ship = &mut board.ships_mut()[ship_index];
 		ship.set_start_cell(start);
 		ship.set_orientation(new_orientation);
 	}
@@ -465,7 +477,7 @@ pub fn preview(
 			grab_index,
 			orientation,
 		} => {
-			let ship = board.ships.get(*ship_index)?;
+			let ship = board.ships().get(*ship_index)?;
 			(
 				ship.ship_type(),
 				*orientation,
@@ -512,7 +524,7 @@ pub fn finish_drag(
 		match released {
 			DragState::New { orientation, .. } => {
 				board
-					.ships
+					.ships_mut()
 					.push(Ship::new(preview.ship_type, preview.start, orientation));
 			}
 			DragState::Placed {
@@ -520,7 +532,7 @@ pub fn finish_drag(
 				orientation,
 				..
 			} => {
-				if let Some(ship) = board.ships.get_mut(ship_index) {
+				if let Some(ship) = board.ships_mut().get_mut(ship_index) {
 					ship.set_start_cell(preview.start);
 					ship.set_orientation(orientation);
 				}

@@ -52,6 +52,8 @@ pub use board_state::{
 mod ai;
 pub use ai::{AIStrategy, ComplexAIStrategy, DummyAIStrategy};
 
+pub mod thunder;
+
 /// just to verify if hot-reload actually happened
 pub const VERSION: u64 = 1;
 

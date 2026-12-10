@@ -19,6 +19,9 @@ mod entity_inspector;
 #[cfg(any(debug_assertions, feature = "debug"))]
 pub use entity_inspector::{InspectorState, entity_inspector};
 
+#[cfg(not(any(debug_assertions, feature = "debug")))]
+use sphynx_hecs_component as _;
+
 /// last known position of the pointer
 ///
 /// deliberately uses [`egui::PointerState::interact_pos`] instead of [`egui::PointerState::hover_pos`] because on touch screens egui-winit emits
