@@ -10,7 +10,7 @@ fn test_attacking_invalid_cells() {
 		for y in [-2, -1, 3, 4] {
 			let attack_cell = Position::new(x, y);
 			assert_eq!(
-				board_state.attack(attack_cell),
+				board_state.attack(attack_cell, false),
 				Err(AttackError::OutOfBounds {
 					attack_cell,
 					board_size
@@ -28,7 +28,7 @@ fn test_cant_attack_already_attacked_cell() {
 	for x in 0..3 {
 		for y in 0..3 {
 			assert_eq!(
-				board_state.attack(Position::new(x, y)),
+				board_state.attack(Position::new(x, y), false),
 				Ok(CellState::Water)
 			);
 		}
@@ -37,7 +37,7 @@ fn test_cant_attack_already_attacked_cell() {
 	for x in 0..3 {
 		for y in 0..3 {
 			assert_eq!(
-				board_state.attack(Position::new(x, y)),
+				board_state.attack(Position::new(x, y), false),
 				Err(AttackError::CellWasAlreadyAttacked)
 			);
 		}
@@ -48,7 +48,7 @@ fn test_cant_attack_already_attacked_cell() {
 fn test_fully_hit_ships_are_considered_sunken() {
 	let mut board_state = BoardState::new(BoardSize::new(3, 3));
 
-	board_state.ships = vec![
+	board_state.set_ships(vec![
 		Ship::new(
 			ShipType::Mothership,
 			Position::new(0, 0),
@@ -64,12 +64,12 @@ fn test_fully_hit_ships_are_considered_sunken() {
 			Position::new(0, 2),
 			Orientation::Normal,
 		),
-	];
+	]);
 
 	for x in 0..2 {
 		for y in 0..3 {
 			assert_eq!(
-				board_state.attack(Position::new(x, y)),
+				board_state.attack(Position::new(x, y), false),
 				Ok(CellState::ShipHitByPlayer)
 			);
 			assert_eq!(board_state.get_all_sunken_ships().count(), 0);
@@ -78,7 +78,7 @@ fn test_fully_hit_ships_are_considered_sunken() {
 
 	for i in 0..3 {
 		assert_eq!(
-			board_state.attack(Position::new(2, i)),
+			board_state.attack(Position::new(2, i), false),
 			Ok(CellState::SunkenShip)
 		);
 		assert_eq!(board_state.get_all_sunken_ships().count(), i as usize + 1);

@@ -39,7 +39,7 @@ impl GameSaveName {
 	}
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct GameSaveFormat<'a> {
 	/// Cow to allow serializing with a &'a reference and to deserialize into Owned ('static)
 	pub game_screen: Cow<'a, GameScreen>,

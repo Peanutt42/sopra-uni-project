@@ -206,6 +206,7 @@ impl Default for LightningEventConfig {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BoardSize {
 	pub x: usize,
 	pub y: usize,
@@ -221,6 +222,9 @@ impl BoardSize {
 	}
 	pub fn in_bounds(&self, position: Position) -> bool {
 		(0..self.x as i32).contains(&position.x) && (0..self.y as i32).contains(&position.y)
+	}
+	pub fn get_volume(&self) -> usize {
+		self.x * self.y
 	}
 }
 impl std::fmt::Display for BoardSize {

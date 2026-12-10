@@ -85,6 +85,12 @@ impl GameScreen {
 			return Some(start_screen);
 		}
 
+		if let GamePhase::Attack(attack_phase) = &mut self.phase
+			&& let Some(result) = attack_phase.update(&self.config)
+		{
+			self.game_result = Some(result);
+		}
+
 		None
 	}
 

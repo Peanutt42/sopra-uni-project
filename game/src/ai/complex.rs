@@ -17,7 +17,8 @@ pub struct ComplexAIStrategy {}
 impl AIStrategy for ComplexAIStrategy {
 	/// simply place ships randomly
 	fn place_ships(&self, config: &Config, _ai_starts: bool) -> Vec<Ship> {
-		place_ships_randomly(config).ships
+		let mut board_state = place_ships_randomly(config);
+		std::mem::take(board_state.ships_mut())
 	}
 
 	fn choose_cell_to_attack(&mut self, config: &Config, board_view: &EnemyBoardView) -> Position {
