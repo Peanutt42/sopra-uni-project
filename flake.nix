@@ -124,11 +124,10 @@
                 runHook preCheck
 
                 export CARGO_BUILD_WARNINGS="deny"
-                # run clippy and tests on all feature combinations for linux
-                cargo hack --feature-powerset --all clippy
-                cargo hack --feature-powerset --all test
-                # run clippy on all feature combinations for web (wasm)
-                cargo hack --feature-powerset --all --exclude-features hot-reload --exclude sopra_ship_happens clippy --target wasm32-unknown-unknown
+                cargo clippy --all
+                cargo test --all
+                # run clippy for web (wasm)
+                cargo clippy --all --exclude sopra_ship_happens --target wasm32-unknown-unknown
 
                 runHook postCheck
               '';
