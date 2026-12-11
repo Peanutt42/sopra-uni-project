@@ -133,8 +133,8 @@
               '';
 
               postInstall = ''
-                mkdir -p $out/share/icons/hicolor/128x128/apps
-                install -Dm644 assets/icon.png $out/share/icons/hicolor/128x128/apps/sopra_ship_happens.png
+                mkdir -p $out/share/icons/hicolor/512x512/apps
+                install -Dm644 assets/icon.png $out/share/icons/hicolor/512x512/apps/${pname}.png
               '';
 
               desktopItems = [

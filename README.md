@@ -1,4 +1,16 @@
+<!-- markdownlint-disable html -->
+
 # Sopra versenken - Ship happens (hennig-peter)
+
+<br>
+
+<div align="center">
+ <img src="./assets/icon_full_res.png" alt="sopra logo" width="200px" height="200px">
+</div>
+
+<br>
+
+This project is under the [MIT LICENSE](./LICENSE).
 
 All third-party licenses are listed in [assets/LICENSES.md](./assets/LICENSES.md).
 
@@ -15,6 +27,64 @@ Summary of the most important dependencies:
 - `cgmath-next` math library (source-compatible with `cgmath`, but that is unmaintained)
 - `hot-lib-reloader` for hot-reloading game logic while the game stays running
 - `serde`/`serde_json` for serialization/deserialization, used for snapshots while hot-reloading and for configuration and save files with JSON
+
+## Project structure
+
+<!-- tree --gitignore -n --dirsfirst with extra filtering + comments -->
+
+```bash
+assets                           # all assets are bundled into executable at comp-time
+├── audio
+├── fonts
+├── models
+├── shaders
+└── LICENSES.md                  # licenses for all third-party assets
+crates                           # engine subsystems
+├── audio                        # rodio/cpal audio
+├── core                         # handles engine lifetime
+├── derive_vertex_attrib         # proc-macro that generate vertex layout reflection
+├── egui                         # egui wgpu render loop integration
+├── hecs_component               # custom component reflection system on top of HECS
+│   ├── src
+│   └── tests
+├── hecs_component_derive        # proc-macro for said component reflection
+├── input                        # input handling of winit window
+├── logging                      # engine+game logging
+├── rendering                    # wgpu renderer: 3D + egui UI
+│   ├── shaders                  # wesl shader glue of engine structs
+│   └── src
+├── web                          # entry point for web version
+│   ├── src
+│   │   └── lib.rs
+│   ├── Cargo.toml
+│   ├── index.html
+│   └── Trunk.toml
+├── wesl                         # wesl shader compilation to wgsl
+└── wesl_include                 # proc-macro to compile wesl code to wgsl
+game
+├── examples                     # thunder event client+server (local testing)
+│   ├── thunder_event_client.rs
+│   └── thunder_event_server.rs
+├── src
+│   ├── ai                       # ai strategy: placement + attack
+│   ├── platform                 # platform specific: config & game loading/saving
+│   ├── rendering                # how game assets are rendered
+│   ├── screens                  # screens: Start, Game, End, etc.
+│   └── ui                       # ui widgets
+└── tests
+src
+└── main.rs
+Cargo.lock
+Cargo.toml
+flake.lock
+flake.nix                        # nix flake for: devShell, packaging, installing, testing, formatting
+justfile                         # common useful dev commands
+LICENSE                          # MIT, see assets for third-party stuff
+README.md
+rust-toolchain.toml
+```
+
+## Sopra Ship Happens
 
 ### How to run without installation (simplest way)
 
