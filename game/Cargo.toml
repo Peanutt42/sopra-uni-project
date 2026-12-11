@@ -24,11 +24,14 @@ thiserror = { workspace = true }
 rodio = { workspace = true }
 rand = "0.10"
 ordermap = { version = "1.2.2", features = ["serde"] }
+ewebsock = "0.8.0"
 # cross-platform time lib (for both native -> std::time re-export, for wasm compatible implementation)
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 directories = "6.0"
+ewebsock = { version = "0.8.0", features = ["tls"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true }
@@ -36,6 +39,9 @@ wasm-bindgen = { workspace = true }
 js-sys = { workspace = true }
 # not used directly, only indirectly by rand. needs to use wasm_js feature to work on wasm32
 getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[dev-dependencies]
+tungstenite = "0.24"
 
 [features]
 default = []

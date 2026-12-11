@@ -12,14 +12,14 @@ use sphynx_rendering::{Camera, Renderer};
 pub mod attack;
 pub mod placement;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum GamePhase {
-	Placement(PlacementPhase),
-	Attack(AttackPhase),
+	Placement(Box<PlacementPhase>),
+	Attack(Box<AttackPhase>),
 }
 impl GamePhase {
 	pub fn create_placement(board_size: BoardSize) -> Self {
-		Self::Placement(PlacementPhase::new(board_size))
+		Self::Placement(Box::new(PlacementPhase::new(board_size)))
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
 		match self {

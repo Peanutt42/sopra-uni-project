@@ -2,11 +2,11 @@
   "nodes": {
     "codebook-nix": {
       "locked": {
-        "lastModified": 1795703370,
-        "narHash": "sha256-Hr22iptQ0mDJhq6eA6yNKo/2x0JIMF6+DCMEFOKetbk=",
+        "lastModified": 1796830308,
+        "narHash": "sha256-zejfsyuozTa97ZLhzKMukQq3+hv5mdaKzWQtocX1L5I=",
         "owner": "Peanutt42",
         "repo": "codebook-nix",
-        "rev": "32660890f2c655c71bd4c74830b12f02c54930e4",
+        "rev": "b4fab7433740c3fb5124abfb93a66acc3c0f12cf",
         "type": "github"
       },
       "original": {

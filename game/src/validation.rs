@@ -74,7 +74,7 @@ pub fn validate_ship_placement(
 			return Err(PlacementViolation::OutOfBoardFieldBounds {
 				violating_ship: ship.clone(),
 				out_of_bounds_cells,
-				board_size: board_state.board_size,
+				board_size: board_state.board_size(),
 			});
 		}
 	}
@@ -92,7 +92,7 @@ pub fn validate_ship_placement(
 			});
 		}
 
-		board_state.ships.push(ship);
+		board_state.ships_mut().push(ship);
 	}
 
 	Ok(board_state)
@@ -151,7 +151,7 @@ fn try_ship_placements_with_backtrack(
 		return true; // nothing left to place -> found a valid placement with all ships placed!
 	};
 
-	let size = board.board_size;
+	let size = board.board_size();
 
 	let candidates =
 		ShipSlot::all_slots(size).skip_while(|&slot| after_slot.is_some_and(|after| slot <= after));
@@ -170,7 +170,7 @@ fn try_ship_placements_with_backtrack(
 		}
 
 		board
-			.ships
+			.ships_mut()
 			.push(Ship::new(ship_type, start_cell, orientation));
 
 		// identical ships are interchangeable: the next one must use a later slot
@@ -179,7 +179,7 @@ fn try_ship_placements_with_backtrack(
 			return true;
 		}
 
-		board.ships.pop(); // undo and try the next slot
+		board.ships_mut().pop(); // undo and try the next slot
 	}
 
 	false
