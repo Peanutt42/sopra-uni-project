@@ -2,6 +2,7 @@ use crate::{
 	ComplexAIStrategy, Config, GameSaveName, Screen,
 	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
 	screens::{EndScreen, StartScreen, end_screen::GameResult},
+	ui::UICommand,
 	write_game_save,
 };
 use cgmath::{Deg, Point3};
@@ -123,7 +124,7 @@ impl GameScreen {
 		self.phase.render(self, renderer, game);
 	}
 
-	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) {
+	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) -> UICommand {
 		let mut go_to_start = false;
 		let phase_text = self.phase.get_title(self);
 		let phase_color = self.phase.get_color();
@@ -164,6 +165,8 @@ impl GameScreen {
 		if go_to_start {
 			self.go_to_start_screen = true;
 		}
+
+		UICommand::None
 	}
 
 	#[cfg(any(feature = "debug", debug_assertions))]

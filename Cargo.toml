@@ -23,6 +23,10 @@ members = [
 bytemuck = { version = "1.25", features = ["derive"] }
 cgmath-next = { version = "0.18", features = ["serde"] }
 egui = { version = "0.38.0", features = ["default_fonts", "serde"] }
+egui_extras = { version = "0.38.0", default-features = false, features = [
+	"image"
+] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 hecs = "0.11"
 hot-lib-reloader = "0.8.2"
 quote = "1.0"

@@ -36,6 +36,7 @@ Summary of the most important dependencies:
 assets                           # all assets are bundled into executable at comp-time
 ├── audio
 ├── fonts
+├── help_page_screenshots
 ├── models
 ├── shaders
 └── LICENSES.md                  # licenses for all third-party assets

@@ -52,6 +52,8 @@ pub use board_state::{
 mod ai;
 pub use ai::{AIStrategy, ComplexAIStrategy, DummyAIStrategy};
 
+use crate::{screens::HelpPage, ui::UICommand};
+
 pub mod thunder;
 
 /// just to verify if hot-reload actually happened
@@ -60,6 +62,7 @@ pub const VERSION: u64 = 1;
 /// stores the games state
 pub struct Game {
 	pub screen: Screen,
+	pub help_page: HelpPage,
 	pub world: hecs::World,
 	pub assets: Assets,
 	pub background_loop_start: Option<Instant>,
@@ -71,6 +74,7 @@ pub struct SerializedGame {
 	/// hot-reload-persistent
 	pub world_snapshot: sphynx_hecs_component::serialization::Snapshot<String>,
 	pub serialized_screen: serde_json::Value,
+	pub serialized_help_page: serde_json::Value,
 	pub assets: Assets,
 	pub background_loop_started: bool,
 }
@@ -85,6 +89,7 @@ pub fn game_create(gpu_context: &mut GpuContext) -> Game {
 	Game {
 		world,
 		screen: Screen::create_default(config),
+		help_page: HelpPage::default(),
 		assets,
 		background_loop_start: None,
 	}
@@ -161,7 +166,12 @@ pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
 	let aspect = Camera::get_aspect(viewport.width(), viewport.height());
 	let camera = game.screen.get_camera(aspect);
 
-	game.screen.egui_render(ctx, &camera);
+	match game.screen.egui_render(ctx, &camera) {
+		UICommand::None => {}
+		UICommand::OpenHelpPage => game.help_page.open(),
+	}
+
+	game.help_page.egui_render(ctx);
 }
 
 #[cfg(any(feature = "debug", debug_assertions))]
