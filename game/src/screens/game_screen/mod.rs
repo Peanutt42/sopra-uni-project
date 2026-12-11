@@ -1,7 +1,10 @@
 use crate::{
 	ComplexAIStrategy, Config, GameSaveName, Screen,
 	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
-	screens::{EndScreen, StartScreen, end_screen::GameResult},
+	screens::{
+		EndScreen, StartScreen,
+		end_screen::{GameResult, GameStats},
+	},
 	ui::UICommand,
 	write_game_save,
 };
@@ -75,7 +78,12 @@ impl GameScreen {
 
 		if let Some(result) = self.game_result {
 			info!(Game, "Switching to EndScreen");
-			let end_screen = Screen::End(Box::new(EndScreen::new(self.config.clone(), result)));
+			let stats = match &self.phase {
+				GamePhase::Attack(attack_phase) => attack_phase.stats(),
+				GamePhase::Placement(_) => GameStats::default(),
+			};
+			let end_screen =
+				Screen::End(Box::new(EndScreen::new(self.config.clone(), result, stats)));
 			return Some(end_screen);
 		}
 
