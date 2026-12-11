@@ -41,7 +41,7 @@ assets                           # all assets are bundled into executable at com
 └── LICENSES.md                  # licenses for all third-party assets
 crates                           # engine subsystems
 ├── audio                        # rodio/cpal audio
-├── core                         # handles engine liftime
+├── core                         # handles engine lifetime
 ├── derive_vertex_attrib         # proc-macro that generate vertex layout reflection
 ├── egui                         # egui wgpu render loop integration
 ├── hecs_component               # custom component reflection system on top of HECS
