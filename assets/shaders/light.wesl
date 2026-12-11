@@ -37,7 +37,7 @@ fn light_equation(
 	// k_s is equal to Fresnel
 	let k_s = f;
 	// for energy conservation, the diffuse and specular light can't
-	// be above 1.0 (unless the surface emits light); to preserve this
+	// be above 1.0 (unless the surface emits light) to preserve this
 	// relationship the diffuse component (k_d) should equal 1.0 - k_s.
 	var k_d = vec3<f32>(1.0) - k_s;
 	// multiply k_d by the inverse metalness such that only non-metals

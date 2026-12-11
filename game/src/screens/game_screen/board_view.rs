@@ -77,7 +77,7 @@ pub fn hovered_cell(
 	layout: &BoardLayout,
 	side: BoardSide,
 ) -> Option<Position> {
-	let pos = ctx.input(|input| input.pointer.hover_pos())?;
+	let pos = sphynx_egui::pointer_position(ctx)?;
 	let hit = projection.hit_on_plane(pos, BOARD_Y)?;
 	layout.cell_at(hit, side)
 }

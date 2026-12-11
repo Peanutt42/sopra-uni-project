@@ -29,7 +29,7 @@ pub fn place_ships_randomly(config: &Config) -> BoardState {
 
 				if board_state.can_place(ship_type, start_cell, orientation, None) {
 					board_state
-						.ships
+						.ships_mut()
 						.push(Ship::new(ship_type, start_cell, orientation));
 					break;
 				}

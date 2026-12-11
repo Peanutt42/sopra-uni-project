@@ -216,7 +216,10 @@ impl Shader {
 							&self.device,
 							self.swapchain_texture_view_format,
 						)?;
-						Ok((pipeline, source.into_reflection()))
+						let reflection = source.into_reflection();
+						reflection
+							.validate_uniform_layout_compatibility(&self.reflection.borrow())?;
+						Ok((pipeline, reflection))
 					})();
 
 				match reload {

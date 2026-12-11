@@ -123,6 +123,7 @@ pub(crate) struct UniformPackData {
 	uniform: String,
 	fields: Vec<ReflectedUniformField>,
 	data: Vec<u8>,
+	dirty: bool,
 }
 
 impl UniformPackData {
@@ -131,11 +132,20 @@ impl UniformPackData {
 			uniform: uniform.name.clone(),
 			fields: uniform.fields.clone(),
 			data: vec![0; uniform.size as usize],
+			dirty: false,
 		}
 	}
 
 	pub(crate) fn data(&self) -> &[u8] {
 		&self.data
+	}
+
+	pub(crate) fn is_dirty(&self) -> bool {
+		self.dirty
+	}
+
+	pub(crate) fn reset_dirty(&mut self) {
+		self.dirty = false;
 	}
 
 	/// validates and writes all fields before touching the cpu-side buffer
@@ -181,7 +191,13 @@ impl UniformPackData {
 		}
 
 		for (start, bytes) in writes {
-			self.data[start..start + bytes.len()].copy_from_slice(bytes);
+			let data_slice = &mut self.data[start..start + bytes.len()];
+
+			if !self.dirty && data_slice != bytes {
+				self.dirty = true;
+			}
+
+			data_slice.copy_from_slice(bytes);
 		}
 
 		Ok(())

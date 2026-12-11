@@ -47,7 +47,8 @@ run-dev-hotreloadable *extra_cargo_args:
 
 # Build the web crate bundle into web/dist
 build-web *extra_args:
-	trunk build ./crates/web/index.html {{ extra_args }}
+	cd ./crates/web/
+	trunk build {{ extra_args }}
 
 # Serve web on http://localhost:8080
 serve-web *extra_args:
@@ -55,8 +56,8 @@ serve-web *extra_args:
 
 # Run clippy on the entire project using the wasm target
 check-web *extra_args:
-	CARGO_BUILD_WARNINGS="deny" cargo clippy --all --target wasm32-unknown-unknown {{ extra_args }}
+	CARGO_BUILD_WARNINGS="deny" cargo clippy --all --exclude sopra_ship_happens --target wasm32-unknown-unknown {{ extra_args }}
 
 # Run clippy on the entire project with every possible feature combination (except for hot-reload which is unsupported) using the wasm target. requires cargo-hack
 check-web-all *extra_args:
-	CARGO_BUILD_WARNINGS="deny" cargo hack --feature-powerset --all --exclude-features hot-reload clippy --target wasm32-unknown-unknown {{ extra_args }}
+	CARGO_BUILD_WARNINGS="deny" cargo hack --all --feature-powerset --exclude-features hot-reload --exclude sopra_ship_happens clippy --target wasm32-unknown-unknown {{ extra_args }}

@@ -8,6 +8,7 @@ cgmath-next = { workspace = true }
 egui = { workspace = true }
 hecs = { workspace = true }
 hot-lib-reloader = { workspace = true, optional = true }
+sphynx_audio = { workspace = true }
 sphynx_egui = { workspace = true }
 sphynx_hecs_component = { workspace = true }
 sphynx_input = { workspace = true }
@@ -21,6 +22,8 @@ winit = { workspace = true }
 pollster = "1.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true }
 wasm-bindgen-futures = "0.4"
 
 [features]

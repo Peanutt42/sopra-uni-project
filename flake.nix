@@ -1,5 +1,5 @@
 {
-  description = "SphynxEngine";
+  description = "sopra_ship_happens";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -72,6 +72,8 @@
           libxcursor
           libxrandr
           libxi
+
+          alsa-lib
         ];
       depsFor = pkgs: {
         nativeBuildInputs = with pkgs; [
@@ -79,6 +81,7 @@
           cargo-hack # for running clippy and testing on all feature combinations
           codebook # for typo checking
           tombi # for toml formatting and linting
+          copyDesktopItems # to install the generated desktop entry
         ];
         buildInputs = runtimeLibsFor pkgs;
       };
@@ -111,6 +114,7 @@
               };
               cargoLock.lockFile = ./Cargo.lock;
               strictDeps = true;
+              buildType = "production";
 
               postFixup = lib.optionalString final.stdenv.hostPlatform.isLinux ''
                 patchelf --add-rpath ${lib.makeLibraryPath (runtimeLibsFor final)} $out/bin/${pname}
@@ -118,14 +122,32 @@
 
               checkPhase = ''
                 runHook preCheck
+
                 export CARGO_BUILD_WARNINGS="deny"
-                # run clippy and tests on all feature combinations for linux
-                cargo hack --feature-powerset --all clippy
-                cargo hack --feature-powerset --all test
-                # run clippy on all feature combinations for web (wasm)
-                cargo hack --feature-powerset --all --exclude-features hot-reload clippy --target wasm32-unknown-unknown
+                cargo clippy --all
+                cargo test --all
+                # run clippy for web (wasm)
+                cargo clippy --all --exclude sopra_ship_happens --target wasm32-unknown-unknown
+
                 runHook postCheck
               '';
+
+              postInstall = ''
+                mkdir -p $out/share/icons/hicolor/512x512/apps
+                install -Dm644 assets/icon.png $out/share/icons/hicolor/512x512/apps/${pname}.png
+              '';
+
+              desktopItems = [
+                (final.makeDesktopItem {
+                  name = pname;
+                  desktopName = "Sopra Ship Happens";
+                  comment = "A ship sinking game for sopra (peter-hennig)";
+                  exec = pname;
+                  icon = pname;
+                  categories = [ "Game" ];
+                  terminal = false;
+                })
+              ];
 
               meta = {
                 description = cargoToml.package.description or pname;

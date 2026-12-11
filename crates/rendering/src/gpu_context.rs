@@ -197,35 +197,17 @@ impl GpuContext {
 		self.resources.remove_instance_buffer(handle)
 	}
 
-	/// update the CPU-side instance data and uploads it to the gpu buffer
+	/// update the cpu-side instance data and uploads it to the gpu buffer
 	pub fn set_instance_data(
 		&mut self,
 		handle: Handle<InstanceBuffer<Model_InstanceData>>,
 		instances: Vec<Model_InstanceData>,
 	) {
-		let queue = &self.queue;
-		let device = &self.device;
 		let buffer = self.resources.instance_buffer_mut(handle).expect(
 			"invalid instance buffer handle: resource was removed or belongs to another registry",
 		);
-		buffer.instances = instances;
-		buffer.update(queue, device);
-	}
-
-	/// registers a uniform buffer from plain bytes. the buffer lives in the
-	/// engine registry, so the game only needs to keep the returned handle
-	pub fn register_uniform_buffer(
-		&mut self,
-		data: &[u8],
-		stages: ShaderStages,
-		label: Option<&str>,
-	) -> (UniformBufferHandle, BindGroupLayout, BindGroupHandle) {
-		let buffer = UniformBufferResource::new(data, stages, label, &self.device);
-		let bind_group = buffer.bind_group().clone();
-		let layout = buffer.layout().clone();
-		let uniform_buffer_handle = self.resources.insert_uniform_buffer(buffer);
-		let bind_group_handle = self.register_bind_group(bind_group, layout.clone());
-		(uniform_buffer_handle, layout, bind_group_handle)
+		buffer.set_instances(instances);
+		buffer.update(&self.queue, &self.device);
 	}
 
 	/// registers a uniform buffer from a reflected WGSL uniform
@@ -264,7 +246,7 @@ impl GpuContext {
 			});
 		}
 
-		let buffer = UniformBufferResource::new_pack(uniform, label, &self.device);
+		let buffer = UniformBufferResource::new(uniform, label, &self.device);
 		let bind_group = buffer.bind_group().clone();
 		let layout = buffer.layout().clone();
 		let uniform_handle = self.resources.insert_uniform_buffer(buffer);
@@ -312,16 +294,5 @@ impl GpuContext {
 				"invalid uniform buffer handle: resource was removed or belongs to another registry",
 			)
 			.bind_group()
-	}
-
-	/// updates the uniform buffer contents. `data` must have the same size as
-	/// the data passed to [Self::register_uniform_buffer]
-	pub fn set_uniform_data(&mut self, handle: UniformBufferHandle, data: &[u8]) {
-		self.resources
-			.uniform_buffer(handle)
-			.expect(
-				"invalid uniform buffer handle: resource was removed or belongs to another registry",
-			)
-			.update(data, &self.queue);
 	}
 }

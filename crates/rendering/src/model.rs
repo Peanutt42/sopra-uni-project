@@ -2,28 +2,36 @@ use crate::{Mesh, vertex::PCN_Vertex};
 use cgmath::Vector3;
 use serde::{Deserialize, Serialize};
 use std::io::BufRead;
-use tobj::{LoadError, LoadOptions};
+use thiserror::Error;
 use wgpu::Device;
 
-pub fn load_obj_model<B>(buf_reader: B, device: &Device) -> Result<Mesh, LoadError>
+#[derive(Debug, Error)]
+pub enum LoadModelError {
+	#[error("io error: {0}")]
+	IO(#[from] std::io::Error),
+	#[error("failed to parse gltf: {0}")]
+	ParseGltf(#[from] gltf::Error),
+}
+
+pub fn load_glb_model<B>(buf_reader: B, device: &Device) -> Result<Mesh, LoadModelError>
 where
 	B: BufRead,
 {
-	let vertices = parse_obj_vertices(buf_reader)?;
+	let vertices = parse_glb_vertices(buf_reader)?;
 	let indices: Vec<u32> = (0..vertices.len() as u32).collect();
 
 	Ok(Mesh::with_vertices(&vertices, Some(&indices), device))
 }
 
 /// loads an X/Z-centered model and returns its bounds
-pub fn load_centered_obj_model<B>(
+pub fn load_centered_glb_model<B>(
 	buf_reader: B,
 	device: &Device,
-) -> Result<(Mesh, ModelBounds), LoadError>
+) -> Result<(Mesh, ModelBounds), LoadModelError>
 where
 	B: BufRead,
 {
-	let mut vertices = parse_obj_vertices(buf_reader)?;
+	let mut vertices = parse_glb_vertices(buf_reader)?;
 	let mut bounds = ModelBounds::from_model(&vertices);
 	ModelBounds::center_xz(&mut vertices, &mut bounds);
 
@@ -79,46 +87,43 @@ impl ModelBounds {
 	}
 }
 
-fn parse_obj_vertices<B: BufRead>(mut buf_reader: B) -> Result<Vec<PCN_Vertex>, LoadError> {
-	let (models, _materials) = tobj::load_obj_buf(
-		&mut buf_reader,
-		&LoadOptions {
-			triangulate: true,
-			single_index: true, // (pos/normal/uv unified)
-			..Default::default()
-		},
-		|_mtl_path| Ok(Default::default()), // TODO: handle the mtl files
-	)?;
+fn parse_glb_vertices<B: BufRead>(mut buf_reader: B) -> Result<Vec<PCN_Vertex>, LoadModelError> {
+	let mut bytes = Vec::new();
+	buf_reader.read_to_end(&mut bytes)?;
+
+	let (document, buffers, _images) = gltf::import_slice(&bytes)?;
 
 	let mut vertices: Vec<PCN_Vertex> = Vec::new();
 
-	for model in &models {
-		let mesh = &model.mesh;
-		let has_normals = !mesh.normals.is_empty();
+	for mesh in document.meshes() {
+		for primitive in mesh.primitives() {
+			if primitive.mode() != gltf::mesh::Mode::Triangles {
+				continue; // skip lines/points/strips/fans
+			}
 
-		for &idx in &mesh.indices {
-			let i = idx as usize;
-			let position = [
-				mesh.positions[i * 3],
-				mesh.positions[i * 3 + 1],
-				mesh.positions[i * 3 + 2],
-			];
+			let reader = primitive.reader(|buffer| Some(&buffers[buffer.index()]));
 
-			let normal = if has_normals {
-				[
-					mesh.normals[i * 3],
-					mesh.normals[i * 3 + 1],
-					mesh.normals[i * 3 + 2],
-				]
-			} else {
-				[0.0, 0.0, 0.0]
+			let Some(positions) = reader.read_positions() else {
+				continue;
+			};
+			let positions: Vec<[f32; 3]> = positions.collect();
+
+			let normals: Option<Vec<[f32; 3]>> = reader.read_normals().map(|n| n.collect());
+
+			// primitives may be non-indexed, fall back to sequential indices
+			let indices: Vec<u32> = match reader.read_indices() {
+				Some(indices) => indices.into_u32().collect(),
+				None => (0..positions.len() as u32).collect(),
 			};
 
-			vertices.push(PCN_Vertex {
-				position,
-				color: [1.0, 1.0, 1.0],
-				normal,
-			});
+			for idx in indices {
+				let i = idx as usize;
+				vertices.push(PCN_Vertex {
+					position: positions[i],
+					color: [1.0, 1.0, 1.0],
+					normal: normals.as_ref().map_or([0.0, 0.0, 0.0], |n| n[i]),
+				});
+			}
 		}
 	}
 

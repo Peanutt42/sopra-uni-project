@@ -1,3 +1,4 @@
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_rendering::{GpuContext, Renderer};
 
@@ -8,7 +9,13 @@ pub struct GameApi<Game, SerializedGame> {
 	pub create: fn(gpu_context: &mut GpuContext) -> *mut Game,
 	pub destroy: unsafe fn(game: *mut Game),
 	/// returns whether the game engine should continue running or shutdown
-	pub update: unsafe fn(game: *mut Game, input: &Input, dt: f32, frame: u64) -> bool,
+	pub update: unsafe fn(
+		game: *mut Game,
+		input: &Input,
+		audio: Option<&AudioManager>,
+		dt: f32,
+		frame: u64,
+	) -> bool,
 	pub render: unsafe fn(game: *const Game, renderer: &mut Renderer),
 	pub egui_render: unsafe fn(game: *mut Game, ctx: &egui::Context),
 	pub debug_egui_render: unsafe fn(game: *mut Game, ui: &mut egui::Ui),

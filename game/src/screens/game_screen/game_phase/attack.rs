@@ -4,60 +4,100 @@ use crate::{
 	rendering::ship_render::ship_transform,
 	screens::{
 		GameScreen,
-		end_screen::GameResult,
+		end_screen::{GameResult, GameStats, ShotStats},
 		game_phase::GamePhase,
 		game_screen::board_view::{self, BoardProjection, ViewState},
 	},
+	thunder::{Request, Response, ThunderQuery},
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
-use rand::RngExt;
 use serde::{Deserialize, Serialize};
-use sphynx_logging::debug;
+use sphynx_logging::{debug, error};
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
 use web_time::{Duration, Instant};
 
 const AI_THINK_DELAY: Duration = Duration::from_secs(1);
 
 #[cfg(any(feature = "debug", debug_assertions))]
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct DebugInfo {
 	cheat_show_enemy_ships: bool,
 	show_ai_heatmap: bool,
 	ai_heatmap: Vec<Vec<usize>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AttackPhase {
 	player_board: BoardState,
 	enemy_board: BoardState,
 	enemy_board_view_of_player_board: EnemyBoardView,
 	turn: BoardSide,
+	round: usize,
+	starting_side: BoardSide,
+	thunder_server_url: Option<String>,
+	thunder_event_starting_round: Option<usize>,
+	#[serde(default)]
+	thunder_strikes_on_player: usize,
+	#[serde(default)]
+	thunder_strikes_on_enemy: usize,
+	#[serde(skip)]
+	thunder_query: Option<ThunderQuery>,
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
 	/// artificial)
 	#[serde(skip)]
 	ai_timeout: Option<Instant>,
 	#[cfg(any(feature = "debug", debug_assertions))]
+	#[serde(skip)]
 	debug_info: DebugInfo,
 }
-
+impl Clone for AttackPhase {
+	fn clone(&self) -> Self {
+		Self {
+			player_board: self.player_board.clone(),
+			enemy_board: self.enemy_board.clone(),
+			enemy_board_view_of_player_board: self.enemy_board_view_of_player_board.clone(),
+			turn: self.turn,
+			round: self.round,
+			starting_side: self.starting_side,
+			thunder_server_url: self.thunder_server_url.clone(),
+			thunder_event_starting_round: self.thunder_event_starting_round,
+			thunder_strikes_on_player: self.thunder_strikes_on_player,
+			thunder_strikes_on_enemy: self.thunder_strikes_on_enemy,
+			thunder_query: None, // cannot be cloned, clone simply needs to query again
+			ai_timeout: self.ai_timeout,
+			#[cfg(any(feature = "debug", debug_assertions))]
+			debug_info: self.debug_info.clone(),
+		}
+	}
+}
 impl AttackPhase {
-	pub const CELL_COLOR_SUNK: egui::Color32 =
-		Color32::from_rgba_unmultiplied_const(230, 60, 60, 170);
 	pub const CELL_COLOR_HIT: egui::Color32 =
+		Color32::from_rgba_unmultiplied_const(230, 60, 60, 170);
+	pub const CELL_COLOR_MISS: egui::Color32 =
 		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
 
-	pub fn new(player_board: BoardState, enemy_board: BoardState) -> Self {
-		let board_size = player_board.board_size;
-		assert_eq!(board_size, enemy_board.board_size);
+	pub fn new(
+		player_board: BoardState,
+		enemy_board: BoardState,
+		starting_side: BoardSide,
+		thunder_server_url: Option<String>,
+		thunder_event_starting_round: Option<usize>,
+	) -> Self {
+		let board_size = player_board.board_size();
+		assert_eq!(board_size, enemy_board.board_size());
 
-		let starting_side = rand::rng().random::<BoardSide>();
-		debug!(Game, "{starting_side:?} is starting first");
-
-		Self {
+		let mut phase = Self {
 			player_board,
 			enemy_board,
 			enemy_board_view_of_player_board: EnemyBoardView::new(board_size),
 			turn: starting_side,
+			starting_side,
+			round: 0,
+			thunder_query: None,
+			thunder_server_url,
+			thunder_event_starting_round,
+			thunder_strikes_on_player: 0,
+			thunder_strikes_on_enemy: 0,
 			ai_timeout: None,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			debug_info: DebugInfo {
@@ -65,23 +105,27 @@ impl AttackPhase {
 				show_ai_heatmap: false,
 				ai_heatmap: Vec::new(),
 			},
-		}
+		};
+
+		phase.try_query_thunder();
+
+		phase
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &Game) {
 		let bounds = game.assets.ship_bounds;
-		let layout = BoardLayout::new(self.player_board.board_size, false);
+		let layout = BoardLayout::new(self.player_board.board_size(), false);
 
 		let ship_transforms = self
 			.player_board
-			.ships
+			.ships()
 			.iter()
 			.map(|ship| ship_transform(ship, BoardSide::Player, &layout, &bounds))
 			.chain({
 				#[cfg(any(feature = "debug", debug_assertions))]
 				let ships: Box<dyn std::iter::Iterator<Item = &crate::Ship>> =
 					if self.debug_info.cheat_show_enemy_ships {
-						Box::new(self.enemy_board.ships.iter())
+						Box::new(self.enemy_board.ships().iter())
 					} else {
 						Box::new(self.enemy_board.get_all_sunken_ships())
 					};
@@ -129,12 +173,12 @@ impl AttackPhase {
 		};
 
 		let projection = BoardProjection::new(camera, ctx.viewport_rect());
-		let layout = BoardLayout::new(attack_phase.player_board.board_size, false);
+		let layout = BoardLayout::new(attack_phase.player_board.board_size(), false);
 
 		let can_attack = attack_phase.turn == BoardSide::Player && game_result.is_none();
 		let hovered = if can_attack {
 			let hovered = board_view::hovered_cell(ctx, &projection, &layout, BoardSide::Enemy)
-				.filter(|cell| !attack_phase.enemy_board.attacked_cells.contains(cell));
+				.filter(|&cell| !attack_phase.enemy_board.was_cell_attacked(cell));
 			if !ctx.egui_wants_pointer_input()
 				&& ctx.input(|input| input.pointer.button_pressed(PointerButton::Primary))
 				&& let Some(cell) = hovered
@@ -142,6 +186,7 @@ impl AttackPhase {
 				*game_result = attack_phase.attack(
 					BoardSide::Player,
 					cell,
+					false,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				);
@@ -212,8 +257,8 @@ impl AttackPhase {
 				for (x, column) in attack_phase.debug_info.ai_heatmap.iter().enumerate() {
 					for (y, &score) in column.iter().enumerate() {
 						let cell = Position::new(x as i32, y as i32);
-						let color = if board.get_sunken_ship_at(cell).is_some() {
-							Self::CELL_COLOR_SUNK
+						let color = if board.get_attacked_ship_at(cell).is_some() {
+							Self::CELL_COLOR_HIT
 						} else {
 							Color32::from_rgba_unmultiplied(
 								0,
@@ -236,11 +281,11 @@ impl AttackPhase {
 				continue;
 			}
 
-			for &cell in &board.attacked_cells {
-				let color = if board.get_sunken_ship_at(cell).is_some() {
-					Self::CELL_COLOR_SUNK
-				} else {
+			for cell in board.get_attacked_cells() {
+				let color = if board.get_attacked_ship_at(cell).is_some() {
 					Self::CELL_COLOR_HIT
+				} else {
+					Self::CELL_COLOR_MISS
 				};
 				board_view::draw_cell(
 					&painter,
@@ -279,18 +324,52 @@ impl AttackPhase {
 
 	#[cfg(any(feature = "debug", debug_assertions))]
 	pub fn debug_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
+		use egui::RichText;
+
 		let GamePhase::Attack(attack_phase) = &mut game_screen.phase else {
 			return;
 		};
 
 		ui.checkbox(
 			&mut attack_phase.debug_info.cheat_show_enemy_ships,
-			"Cheat show enemy ships",
+			RichText::new("Cheat show enemy ships").monospace(),
 		);
 		ui.checkbox(
 			&mut attack_phase.debug_info.show_ai_heatmap,
-			"Debug show AI heatmap",
+			RichText::new("Debug show AI heatmap").monospace(),
 		);
+	}
+
+	pub fn update(
+		&mut self,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
+	) -> Option<GameResult> {
+		if let Some(query) = &mut self.thunder_query
+			&& let Some(result) = query.poll()
+		{
+			match result {
+				Ok([first_response, second_response]) => {
+					debug!(
+						Game,
+						"thunder event responses from server: {first_response:?} (on enemy field), {second_response:?} (on player field)"
+					);
+					if let Some(result) = self.handle_thunder_response(
+						first_response,
+						second_response,
+						#[cfg(any(feature = "debug", debug_assertions))]
+						config,
+					) {
+						return Some(result);
+					}
+				}
+				Err(e) => {
+					error!(Game, "ThunderQuery failed: {e}");
+				}
+			}
+			self.thunder_query = None;
+		}
+
+		None
 	}
 
 	/// carries out a attack from attacker side on cell.
@@ -301,6 +380,7 @@ impl AttackPhase {
 		&mut self,
 		attacker: BoardSide,
 		cell: Position,
+		was_thunder: bool,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		let board_being_attacked = match attacker {
@@ -308,14 +388,14 @@ impl AttackPhase {
 			BoardSide::Enemy => &mut self.player_board,
 		};
 		let cell_state = board_being_attacked
-			.attack(cell)
+			.attack(cell, was_thunder)
 			.expect("invalid attack was performed (out-of-bounds or already attacked)");
 		let hit = cell_state.is_hit();
 
 		if attacker == BoardSide::Enemy {
 			// cell_state is Err if attack was invalid (position out of bounds or already attacked)
 			let attack_result = if hit {
-				let mut sunken_ship = self.player_board.get_sunken_ship_at(cell).cloned();
+				let mut sunken_ship = self.player_board.get_attacked_ship_at(cell).cloned();
 				if cell_state != CellState::SunkenShip {
 					sunken_ship = None;
 				}
@@ -337,13 +417,21 @@ impl AttackPhase {
 			}
 		}
 
-		self.turn = match (attacker, hit) {
-			(BoardSide::Player, true) | (BoardSide::Enemy, false) => BoardSide::Player,
-			_ => BoardSide::Enemy,
-		};
+		if !was_thunder {
+			self.turn = match (attacker, hit) {
+				(BoardSide::Player, true) | (BoardSide::Enemy, false) => BoardSide::Player,
+				_ => BoardSide::Enemy,
+			};
+		}
 
 		if self.turn == BoardSide::Enemy {
 			self.ai_timeout = Some(Instant::now() + AI_THINK_DELAY);
+		}
+
+		if !was_thunder && attacker != self.starting_side {
+			self.try_query_thunder();
+
+			self.round += 1;
 		}
 
 		if hit {
@@ -359,8 +447,8 @@ impl AttackPhase {
 	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artificial delay)
 	#[must_use]
 	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
-		let cell_count = self.player_board.board_size.x * self.player_board.board_size.y;
-		if self.player_board.attacked_cells.len() >= cell_count {
+		let cell_count = self.player_board.board_size().get_volume();
+		if self.player_board.get_attacked_cells().count() >= cell_count {
 			self.turn = BoardSide::Player;
 			return None;
 		}
@@ -376,9 +464,92 @@ impl AttackPhase {
 		self.attack(
 			BoardSide::Enemy,
 			cell,
+			false,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			config,
 		)
+	}
+
+	fn try_query_thunder(&mut self) {
+		let Some(url) = &self.thunder_server_url else {
+			return;
+		};
+
+		if self
+			.thunder_event_starting_round
+			.as_ref()
+			.map(|&r| self.round >= r)
+			.unwrap_or(true)
+		{
+			let query = ThunderQuery::new(
+				url.clone(),
+				Request {
+					board_size: self.player_board.board_size(),
+				},
+			);
+			match query {
+				Ok(query) => self.thunder_query = Some(query),
+				Err(e) => error!(
+					Game,
+					"failed to create thunder query for this round: {e}, trying again next round"
+				),
+			}
+		}
+	}
+
+	fn handle_thunder_response(
+		&mut self,
+		first_response: Response,
+		second_response: Response,
+		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
+	) -> Option<GameResult> {
+		if matches!(&first_response, Response::LightningStruck { .. }) {
+			self.thunder_strikes_on_enemy += 1;
+		}
+		if matches!(&second_response, Response::LightningStruck { .. }) {
+			self.thunder_strikes_on_player += 1;
+		}
+
+		for cell in first_response.get_affected_cells(&self.enemy_board.board_size()) {
+			if !self.enemy_board.was_cell_attacked(cell)
+				&& let Some(result) = self.attack(
+					BoardSide::Player,
+					cell,
+					true,
+					#[cfg(any(feature = "debug", debug_assertions))]
+					config,
+				) {
+				return Some(result);
+			}
+		}
+
+		for cell in second_response.get_affected_cells(&self.player_board.board_size()) {
+			if !self.player_board.was_cell_attacked(cell)
+				&& let Some(result) = self.attack(
+					BoardSide::Enemy,
+					cell,
+					true,
+					#[cfg(any(feature = "debug", debug_assertions))]
+					config,
+				) {
+				return Some(result);
+			}
+		}
+
+		None
+	}
+
+	pub fn stats(&self) -> GameStats {
+		GameStats {
+			rounds: self.round.max(1),
+			thunder_strikes_on_player: self.thunder_strikes_on_player,
+			thunder_strikes_on_enemy: self.thunder_strikes_on_enemy,
+			thunder_cells_on_player: self.player_board.get_attacked_cells_by_thunder().count(),
+			thunder_cells_on_enemy: self.enemy_board.get_attacked_cells_by_thunder().count(),
+			// the player attacks the enemy board and vice versa
+			player: shot_stats(&self.enemy_board),
+			enemy: shot_stats(&self.player_board),
+		}
 	}
 
 	pub fn get_title(&self) -> String {
@@ -387,4 +558,15 @@ impl AttackPhase {
 			BoardSide::Enemy => "Attack phase: enemy turn".to_string(),
 		}
 	}
+}
+
+fn shot_stats(board: &BoardState) -> ShotStats {
+	let mut stats = ShotStats::default();
+	for cell in board.get_attacked_cells_by_player() {
+		stats.shots += 1;
+		if board.get_attacked_ship_at(cell).is_some() {
+			stats.hits += 1;
+		}
+	}
+	stats
 }

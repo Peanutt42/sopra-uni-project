@@ -1,12 +1,5 @@
+#[cfg(not(target_arch = "wasm32"))]
 use colored::{ColoredString, Colorize};
-#[cfg(not(target_arch = "wasm32"))]
-use once_cell::sync::Lazy;
-#[cfg(not(target_arch = "wasm32"))]
-use std::fs::File;
-#[cfg(not(target_arch = "wasm32"))]
-use std::io::Write;
-#[cfg(not(target_arch = "wasm32"))]
-use std::sync::{Arc, Mutex};
 
 #[derive(Debug, Copy, Clone)]
 pub enum LogTopic {
@@ -19,19 +12,22 @@ pub enum LogTopic {
 	UI,
 	Game,
 }
-
-impl LogTopic {
-	pub fn to_string(self) -> &'static str {
-		match self {
-			LogTopic::General => "[GENERAL]   ",
-			LogTopic::Rendering => "[RENDERING] ",
-			LogTopic::Audio => "[AUDIO]     ",
-			LogTopic::Networking => "[NETWORKING]",
-			LogTopic::Scripting => "[SCRIPTING] ",
-			LogTopic::Physics => "[PHYSICS]   ",
-			LogTopic::UI => "[UI]        ",
-			LogTopic::Game => "[GAME]      ",
-		}
+impl std::fmt::Display for LogTopic {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		write!(
+			f,
+			"{}",
+			match self {
+				LogTopic::General => "[GENERAL]   ",
+				LogTopic::Rendering => "[RENDERING] ",
+				LogTopic::Audio => "[AUDIO]     ",
+				LogTopic::Networking => "[NETWORKING]",
+				LogTopic::Scripting => "[SCRIPTING] ",
+				LogTopic::Physics => "[PHYSICS]   ",
+				LogTopic::UI => "[UI]        ",
+				LogTopic::Game => "[GAME]      ",
+			}
+		)
 	}
 }
 
@@ -42,17 +38,22 @@ pub enum LogVerbosity {
 	Warning,
 	Error,
 }
-
-impl LogVerbosity {
-	pub fn to_string(self) -> &'static str {
-		match self {
-			LogVerbosity::Debug => "DEBUG",
-			LogVerbosity::Info => "INFO ",
-			LogVerbosity::Warning => "WARN ",
-			LogVerbosity::Error => "ERROR",
-		}
+impl std::fmt::Display for LogVerbosity {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+		write!(
+			f,
+			"{}",
+			match self {
+				LogVerbosity::Debug => "DEBUG",
+				LogVerbosity::Info => "INFO ",
+				LogVerbosity::Warning => "WARN ",
+				LogVerbosity::Error => "ERROR",
+			}
+		)
 	}
-
+}
+impl LogVerbosity {
+	#[cfg(not(target_arch = "wasm32"))]
 	pub fn colorize(self, msg: String) -> ColoredString {
 		match self {
 			LogVerbosity::Debug => msg.bright_black(),
@@ -63,16 +64,17 @@ impl LogVerbosity {
 	}
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub static LOG_FILE: Lazy<Arc<Mutex<Option<File>>>> = Lazy::new(|| Arc::new(Mutex::new(None)));
-
 pub fn log(verbosity: LogVerbosity, topic: LogTopic, formatted: String) {
-	let msg = format!("{} {}", topic.to_string(), formatted);
-
 	#[cfg(target_arch = "wasm32")]
 	{
-		let console_msg = format!("{} {}", verbosity.to_string(), msg);
-		web_sys::console::log_1(&console_msg.into());
+		let console_msg = format!("{topic} {formatted}");
+
+		match verbosity {
+			LogVerbosity::Debug => web_sys::console::debug_1(&console_msg.into()),
+			LogVerbosity::Info => web_sys::console::log_1(&console_msg.into()),
+			LogVerbosity::Warning => web_sys::console::warn_1(&console_msg.into()),
+			LogVerbosity::Error => web_sys::console::error_1(&console_msg.into()),
+		}
 	}
 
 	#[cfg(not(target_arch = "wasm32"))]
@@ -82,23 +84,6 @@ pub fn log(verbosity: LogVerbosity, topic: LogTopic, formatted: String) {
 			topic.to_string().bright_black(),
 			verbosity.colorize(formatted)
 		);
-
-		let log_file_msg = format!("{} {}\n", verbosity.to_string(), msg);
-
-		// log file already created, just write to it
-		if let Some(log_file) = &mut *LOG_FILE.lock().unwrap() {
-			let _ = log_file.write(log_file_msg.as_bytes());
-			return;
-		}
-
-		// create new log file, then write to it
-		match File::create("Engine.log") {
-			Ok(mut log_file) => {
-				let _ = log_file.write_all(log_file_msg.as_bytes());
-				*LOG_FILE.lock().unwrap() = Some(log_file)
-			}
-			Err(e) => eprintln!("failed to create engine log (Engine.log): {e}"),
-		}
 	}
 }
 

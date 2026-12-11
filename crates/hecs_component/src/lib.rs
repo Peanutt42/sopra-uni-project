@@ -27,10 +27,18 @@ pub struct ComponentType {
 	/// add this component type to a column batch under construction
 	pub add_to_batch_type: fn(batch_type: &mut hecs::ColumnBatchType),
 	/// serialize every value of this component column into a JSON array string
-	pub serialize: fn(archetype: &hecs::Archetype) -> serde_json::Result<String>,
+	pub serialize_json_str: fn(archetype: &hecs::Archetype) -> serde_json::Result<String>,
 	/// deserialize a JSON array of values and append them to `batch`
-	pub deserialize:
+	pub deserialize_json_str:
 		fn(json: &str, batch_builder: &mut hecs::ColumnBatchBuilder) -> serde_json::Result<()>,
+	/// serialize every value of this component column into a JSON array value
+	pub serialize_json_value:
+		fn(archetype: &hecs::Archetype) -> serde_json::Result<serde_json::Value>,
+	/// deserialize a JSON array of values and append them to `batch`
+	pub deserialize_json_value: fn(
+		json: serde_json::Value,
+		batch_builder: &mut hecs::ColumnBatchBuilder,
+	) -> serde_json::Result<()>,
 	/// runs the read-only visitor
 	pub visit: fn(hecs::EntityRef<'_>, &mut dyn reflection::Visitor) -> bool,
 	/// mutable version of [Self::visit]

@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, ops::Add};
 
 use rand::{
 	Rng, RngExt,
@@ -92,6 +92,7 @@ impl Ship {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Position {
 	pub x: i32,
 	pub y: i32,
@@ -99,6 +100,15 @@ pub struct Position {
 impl Position {
 	pub fn new(x: i32, y: i32) -> Self {
 		Self { x, y }
+	}
+}
+impl Add for Position {
+	type Output = Self;
+	fn add(self, rhs: Self) -> Self::Output {
+		Self {
+			x: self.x + rhs.x,
+			y: self.y + rhs.y,
+		}
 	}
 }
 

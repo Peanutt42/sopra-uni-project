@@ -78,16 +78,12 @@ impl Mesh {
 	) {
 		self.bind(renderpass);
 		instance_buffer.bind(renderpass);
+		let instance_count = instance_buffer.instance_count() as u32;
 		match &self.index_buffer {
-			Some((_index_buffer, index_count)) => renderpass.draw_indexed(
-				0..(*index_count),
-				0,
-				0..instance_buffer.instances.len() as u32,
-			),
-			None => renderpass.draw(
-				0..self.vertex_count,
-				0..instance_buffer.instances.len() as u32,
-			),
+			Some((_index_buffer, index_count)) => {
+				renderpass.draw_indexed(0..(*index_count), 0, 0..instance_count)
+			}
+			None => renderpass.draw(0..self.vertex_count, 0..instance_count),
 		}
 	}
 

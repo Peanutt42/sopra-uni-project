@@ -1,8 +1,13 @@
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::*;
 use sphynx_rendering::{CreateRendererError, Renderer};
 use std::sync::Arc;
+#[cfg(target_arch = "wasm32")]
+use std::sync::OnceLock;
 use thiserror::Error;
+#[cfg(target_arch = "wasm32")]
+use web_sys::HtmlButtonElement;
 use web_time::Instant;
 use winit::{
 	application::ApplicationHandler,
@@ -27,18 +32,26 @@ pub enum EngineError {
 	Winit(#[from] winit::error::EventLoopError),
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct EngineConfig {
 	pub fullscreen: bool,
 	pub vsync: bool,
 	pub on_exiting_callback: Option<fn()>,
+	#[cfg(target_arch = "wasm32")]
+	pub start_audio_button: HtmlButtonElement,
 }
 impl EngineConfig {
-	pub fn new(fullscreen: bool, vsync: bool) -> Self {
+	pub fn new(
+		fullscreen: bool,
+		vsync: bool,
+		#[cfg(target_arch = "wasm32")] start_audio_button: HtmlButtonElement,
+	) -> Self {
 		Self {
 			fullscreen,
 			vsync,
 			on_exiting_callback: None,
+			#[cfg(target_arch = "wasm32")]
+			start_audio_button,
 		}
 	}
 
@@ -46,11 +59,14 @@ impl EngineConfig {
 		fullscreen: bool,
 		vsync: bool,
 		on_exiting_callback: fn(),
+		#[cfg(target_arch = "wasm32")] start_audio_button: HtmlButtonElement,
 	) -> Self {
 		Self {
 			fullscreen,
 			vsync,
 			on_exiting_callback: Some(on_exiting_callback),
+			#[cfg(target_arch = "wasm32")]
+			start_audio_button,
 		}
 	}
 
@@ -82,6 +98,12 @@ pub(crate) struct Engine<G, S> {
 	/// here and moves it into `renderer` once ready
 	renderer_init: Option<platform::RendererInit>,
 	input: Input,
+	/// a web page cannot play audio on load, it needs a interaction, so defer until a button
+	/// press interaction allows us to play audio. i love web dev...
+	#[cfg(target_arch = "wasm32")]
+	audio: Arc<OnceLock<AudioManager>>,
+	#[cfg(not(target_arch = "wasm32"))]
+	audio: AudioManager,
 	last_update_time: Instant,
 	frame_counter: u64,
 	restore_cursor_position: PhysicalPosition<f64>, // where should the captures cursor be restore to
@@ -97,15 +119,6 @@ pub(crate) struct Engine<G, S> {
 	elapsed_seconds: f32,
 }
 
-#[cfg(debug_assertions)]
-const BUILD_CONFIG: &str = "Debug";
-
-#[cfg(all(not(debug_assertions), feature = "debug"))]
-const BUILD_CONFIG: &str = "Release (with Debug)";
-
-#[cfg(all(not(debug_assertions), not(feature = "debug")))]
-const BUILD_CONFIG: &str = "Release";
-
 impl<G: 'static, S: 'static> Engine<G, S> {
 	fn new(
 		config: EngineConfig,
@@ -113,6 +126,25 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 		#[cfg(feature = "hot-reload")] hot_reload_observer: hot_lib_reloader::LibReloadObserver,
 	) -> Result<Self, EngineError> {
 		info!(General, "=== INITIALIZING ===");
+
+		#[cfg(target_arch = "wasm32")]
+		let audio = {
+			use wasm_bindgen::{JsCast, closure::Closure};
+
+			let audio = Arc::new(OnceLock::new());
+			let audio_clone = audio.clone();
+			let start_audio_button = config.start_audio_button.clone();
+			let start_callback = Closure::<dyn FnMut()>::new(move || {
+				let audio_manager = AudioManager::new();
+				let _ = audio_clone.get_or_init(move || audio_manager);
+				start_audio_button.set_hidden(true);
+			});
+			config
+				.start_audio_button
+				.set_onclick(Some(start_callback.as_ref().unchecked_ref()));
+			start_callback.forget(); // drop invalidates closure -> forget does not drop
+			audio
+		};
 
 		// the game is created once the renderer (and therefore the gpu context)
 		// is ready. see `poll_renderer_init`
@@ -124,6 +156,10 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 			renderer: None,
 			renderer_init: None,
 			input: Input::new(),
+			#[cfg(target_arch = "wasm32")]
+			audio,
+			#[cfg(not(target_arch = "wasm32"))]
+			audio: AudioManager::new(),
 			last_update_time: Instant::now(),
 			frame_counter: 0,
 			restore_cursor_position: PhysicalPosition::new(0.0, 0.0),
@@ -180,7 +216,7 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 	fn window_attributes(&self) -> WindowAttributes {
 		platform::configure_window(
 			Window::default_attributes()
-				.with_title(format!("SphynxEngine [{}]", BUILD_CONFIG))
+				.with_title("Sopra Ship Happens")
 				.with_inner_size(PhysicalSize::new(1920.0, 1080.0)),
 			self.config.fullscreen,
 		)
@@ -234,11 +270,26 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 			renderer.gpu_context_mut(),
 		);
 
+		#[cfg(target_arch = "wasm32")]
+		let audio = self.audio.get();
+		#[cfg(not(target_arch = "wasm32"))]
+		let audio = Some(&self.audio);
+
 		let continue_running = unsafe {
-			(self.game_api.update)(self.game_ptr, &self.input, delta_time, self.frame_counter)
+			(self.game_api.update)(
+				self.game_ptr,
+				&self.input,
+				audio,
+				delta_time,
+				self.frame_counter,
+			)
 		};
 
 		if !continue_running {
+			if let Some(on_exiting_callback) = self.config.on_exiting_callback {
+				on_exiting_callback();
+			}
+
 			event_loop.exit();
 		}
 
@@ -349,10 +400,6 @@ impl<G: 'static, S: 'static> ApplicationHandler for Engine<G, S> {
 
 	fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
 		info!(General, "=== SHUTDOWN ===");
-
-		if let Some(on_exiting_callback) = self.config.on_exiting_callback {
-			on_exiting_callback();
-		}
 	}
 }
 impl<G, S> Drop for Engine<G, S> {

@@ -75,6 +75,12 @@ pub enum ShaderValidationError {
 		"uniform `{name}` needs a bind group layout for @group({group}), but none was provided"
 	)]
 	MissingBindGroupLayout { name: String, group: u32 },
+	#[error("reloaded shader is missing uniform `{name}` expected by the existing uniform buffer")]
+	MissingUniform { name: String },
+	#[error(
+		"uniform `{name}` layout changed across hot reload (group/binding/size/visibility/fields no longer match the existing uniform buffer)"
+	)]
+	UniformLayoutChanged { name: String },
 }
 
 /// layout information extracted from a shaders WGSL source
@@ -102,11 +108,11 @@ pub struct ReflectedVertexAttribute {
 	pub offset: u64,
 }
 
-/// a CPU-side vertex layout after its shader locations have been resolved from reflection
+/// a cpu-side vertex layout after its shader locations have been resolved from reflection
 ///
 /// derive macros generate attributes with locations local to the buffer (0, 1, 2, ...), while
 /// WGSL declarations may start at any location. this keeps the final locations shaders choose
-/// out of the Rust structs: a shader can move its inputs without changing the CPU layout.
+/// out of the Rust structs: a shader can move its inputs without changing the cpu layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedVertexLayout {
 	pub array_stride: u64,
@@ -209,7 +215,7 @@ impl ShaderReflection {
 
 	/// checks that the supplied vertex buffer layouts match the reflected `vs_main` inputs
 	///
-	/// attributes are compared in field order; their CPU-side `shader_location` is ignored
+	/// attributes are compared in field order. their cpu-side `shader_location` is ignored
 	/// because the shader may place its inputs at any locations
 	pub fn validate_vertex_layouts(
 		&self,
@@ -287,9 +293,32 @@ impl ShaderReflection {
 
 		Ok(())
 	}
+
+	/// checks that a reloaded shader still matches the uniform layouts expected by existing cpu-side
+	/// uniform packs/buffers
+	pub fn validate_uniform_layout_compatibility(
+		&self,
+		previous: &Self,
+	) -> Result<(), ShaderValidationError> {
+		for old_uniform in &previous.uniforms {
+			let Some(new_uniform) = self.uniform(&old_uniform.name) else {
+				return Err(ShaderValidationError::MissingUniform {
+					name: old_uniform.name.clone(),
+				});
+			};
+
+			if old_uniform != new_uniform {
+				return Err(ShaderValidationError::UniformLayoutChanged {
+					name: old_uniform.name.clone(),
+				});
+			}
+		}
+
+		Ok(())
+	}
 }
 
-/// validates one CPU layout against a reflected shader input and copies over the shader locations
+/// validates one cpu layout against a reflected shader input and copies over the shader locations
 fn resolve_vertex_layout(
 	index: usize,
 	input: &ReflectedVertexInput,
