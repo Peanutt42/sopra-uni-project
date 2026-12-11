@@ -1,5 +1,6 @@
 use egui::text_selection::LabelSelectionState;
 use egui::{Context, FontInsert, InsertFontFamily};
+use egui_extras::install_image_loaders;
 use egui_wgpu::wgpu::{
 	CommandEncoder, Device, Queue, StoreOp, SurfaceConfiguration, TextureFormat, TextureView,
 };
@@ -43,6 +44,8 @@ impl EguiRenderer {
 		window: Arc<Window>,
 	) -> EguiRenderer {
 		let egui_context = Context::default();
+
+		install_image_loaders(&egui_context);
 
 		Self::replace_fonts(&egui_context);
 		Self::add_font(&egui_context);

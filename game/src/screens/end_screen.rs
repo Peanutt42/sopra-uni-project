@@ -1,4 +1,4 @@
-use crate::{Config, Screen, screens::StartScreen};
+use crate::{Config, Screen, screens::StartScreen, ui::UICommand};
 use cgmath::{Deg, Point3};
 use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
@@ -51,7 +51,23 @@ impl EndScreen {
 		)
 	}
 
-	pub fn egui_render(&mut self, ctx: &egui::Context) {
+	pub fn egui_render(&mut self, ctx: &egui::Context) -> UICommand {
+		let mut command = UICommand::None;
+
+		egui::Area::new(egui::Id::unique("end_screen_help_button"))
+			.anchor(egui::Align2::RIGHT_TOP, egui::vec2(-20.0, 20.0))
+			.show(ctx, |ui| {
+				if ui
+					.add_sized(
+						egui::vec2(40.0, 40.0),
+						egui::Button::new(egui::RichText::new("?").size(24.0).strong()),
+					)
+					.clicked()
+				{
+					command = UICommand::OpenHelpPage;
+				}
+			});
+
 		egui::Area::new(egui::Id::unique("end_screen"))
 			.anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
 			.show(ctx, |ui| {
@@ -72,5 +88,7 @@ impl EndScreen {
 					}
 				});
 			});
+
+		command
 	}
 }

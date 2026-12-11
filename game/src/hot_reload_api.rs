@@ -1,7 +1,7 @@
 // engine knows this, no need for many duplicate # Safety docs
 #![allow(clippy::missing_safety_doc)]
 
-use crate::{Config, Game, Screen, SerializedGame};
+use crate::{Config, Game, Screen, SerializedGame, screens::HelpPage};
 use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::error;
@@ -93,10 +93,18 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 		}
 	};
 
+	let serialized_help_page = match serde_json::to_value(game.help_page) {
+		Ok(serialized_help_page) => serialized_help_page,
+		Err(err) => {
+			panic!("[GAME] failed to serialize help page state before reload: {err}");
+		}
+	};
+
 	match sphynx_hecs_component::serialization::serialize_snapshot::<String>(&game.world) {
 		Ok(world_snapshot) => SerializedGame {
 			world_snapshot,
 			serialized_screen,
+			serialized_help_page,
 			assets: game.assets,
 			background_loop_started: game.background_loop_start.is_some(),
 		},
@@ -124,6 +132,16 @@ pub fn sphynx_engine_game_deserialize(
 			Screen::create_default(config)
 		}
 	};
+	let help_page = match serde_json::from_value(serialized_game.serialized_help_page) {
+		Ok(help_page) => help_page,
+		Err(e) => {
+			error!(
+				Game,
+				"failed to deserialize help page state from before hot reloading, closing help page: {e}"
+			);
+			HelpPage::default()
+		}
+	};
 
 	let world = match sphynx_hecs_component::serialization::deserialize_snapshot(
 		serialized_game.world_snapshot,
@@ -142,6 +160,7 @@ pub fn sphynx_engine_game_deserialize(
 	let game = Game {
 		world,
 		screen,
+		help_page,
 		// the mesh lives in the engine registry, so the handle survives the
 		// game library being unloaded and reloaded
 		assets: serialized_game.assets,

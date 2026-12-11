@@ -1,6 +1,7 @@
 use crate::{
 	Config,
 	screens::{EndScreen, GameScreen, StartScreen},
+	ui::UICommand,
 };
 use serde::{Deserialize, Serialize};
 use sphynx_input::Input;
@@ -41,7 +42,8 @@ impl Screen {
 		}
 	}
 
-	pub fn egui_render(&mut self, ctx: &egui::Context, camera: &Camera) {
+	#[must_use]
+	pub fn egui_render(&mut self, ctx: &egui::Context, camera: &Camera) -> UICommand {
 		match self {
 			Self::Start(start) => start.egui_render(ctx),
 			Self::Game(game) => game.egui_render(ctx, camera),

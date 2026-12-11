@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::{
 	CameraController, Config, GameSaveName, Screen, collect_game_saves, delete_game_save,
-	read_game_save, screens::GameScreen,
+	read_game_save, screens::GameScreen, ui::UICommand,
 };
 use cgmath::{Deg, Point3};
 use egui::{Color32, Frame, Stroke, TextEdit};
@@ -85,12 +85,12 @@ impl StartScreen {
 		self.camera
 	}
 
-	pub fn egui_render(&mut self, ctx: &egui::Context) {
+	pub fn egui_render(&mut self, ctx: &egui::Context) -> UICommand {
 		if self.show_game_save_name_modal {
 			self.render_game_save_name_modal(ctx);
 		}
 
-		self.render_start_menu(ctx);
+		let command = self.render_start_menu(ctx);
 
 		if let Some(error_msg) = &self.load_game_error {
 			let mut close = false;
@@ -112,6 +112,8 @@ impl StartScreen {
 				self.load_game_error = None;
 			}
 		}
+
+		command
 	}
 
 	fn render_game_save_name_modal(&mut self, ctx: &egui::Context) {
@@ -176,7 +178,10 @@ impl StartScreen {
 		});
 	}
 
-	fn render_start_menu(&mut self, ctx: &egui::Context) {
+	#[must_use]
+	fn render_start_menu(&mut self, ctx: &egui::Context) -> UICommand {
+		let mut command = UICommand::None;
+
 		egui::Area::new(self.area_id)
 			.anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
 			.show(ctx, |ui| {
@@ -205,11 +210,19 @@ impl StartScreen {
 
 					ui.add_space(25.0);
 
+					if crate::ui::slanted_menu_button(ui, "Help").clicked() {
+						command = UICommand::OpenHelpPage;
+					}
+
+					ui.add_space(25.0);
+
 					if crate::ui::slanted_menu_button(ui, "Quit Game").clicked() {
 						self.quit_game = true;
 					}
-				});
+				})
 			});
+
+		command
 	}
 
 	fn render_game_save_list(&mut self, ui: &mut egui::Ui) {

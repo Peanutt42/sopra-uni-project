@@ -2,6 +2,7 @@ use crate::{
 	ComplexAIStrategy, Config, GameSaveName, Screen,
 	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
 	screens::{EndScreen, StartScreen, end_screen::GameResult},
+	ui::UICommand,
 	write_game_save,
 };
 use cgmath::{Deg, Point3};
@@ -123,10 +124,25 @@ impl GameScreen {
 		self.phase.render(self, renderer, game);
 	}
 
-	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) {
+	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) -> UICommand {
 		let mut go_to_start = false;
+		let mut command = UICommand::None;
 		let phase_text = self.phase.get_title(self);
 		let phase_color = self.phase.get_color();
+
+		egui::Area::new(egui::Id::unique("game_screen_help_button"))
+			.anchor(egui::Align2::RIGHT_TOP, egui::vec2(-20.0, 20.0))
+			.show(ctx, |ui| {
+				if ui
+					.add_sized(
+						egui::vec2(40.0, 40.0),
+						egui::Button::new(egui::RichText::new("?").size(24.0).strong()),
+					)
+					.clicked()
+				{
+					command = UICommand::OpenHelpPage;
+				}
+			});
 
 		egui::Area::new(self.area_id)
 			.anchor(egui::Align2::LEFT_TOP, egui::vec2(50.0, 50.0))
@@ -164,6 +180,8 @@ impl GameScreen {
 		if go_to_start {
 			self.go_to_start_screen = true;
 		}
+
+		command
 	}
 
 	#[cfg(any(feature = "debug", debug_assertions))]
