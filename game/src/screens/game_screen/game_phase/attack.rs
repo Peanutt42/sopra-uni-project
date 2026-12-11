@@ -4,11 +4,11 @@ use crate::{
 	rendering::ship_render::ship_transform,
 	screens::{
 		GameScreen,
-		end_screen::GameResult,
+		end_screen::{GameResult, GameStats, ShotStats},
 		game_phase::GamePhase,
 		game_screen::board_view::{self, BoardProjection, ViewState},
 	},
-	thunder::{Request, ThunderQuery},
+	thunder::{Request, Response, ThunderQuery},
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
 use serde::{Deserialize, Serialize};
@@ -36,6 +36,10 @@ pub struct AttackPhase {
 	starting_side: BoardSide,
 	thunder_server_url: Option<String>,
 	thunder_event_starting_round: Option<usize>,
+	#[serde(default)]
+	thunder_strikes_on_player: usize,
+	#[serde(default)]
+	thunder_strikes_on_enemy: usize,
 	#[serde(skip)]
 	thunder_query: Option<ThunderQuery>,
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
@@ -57,6 +61,8 @@ impl Clone for AttackPhase {
 			starting_side: self.starting_side,
 			thunder_server_url: self.thunder_server_url.clone(),
 			thunder_event_starting_round: self.thunder_event_starting_round,
+			thunder_strikes_on_player: self.thunder_strikes_on_player,
+			thunder_strikes_on_enemy: self.thunder_strikes_on_enemy,
 			thunder_query: None, // cannot be cloned, clone simply needs to query again
 			ai_timeout: self.ai_timeout,
 			#[cfg(any(feature = "debug", debug_assertions))]
@@ -90,6 +96,8 @@ impl AttackPhase {
 			thunder_query: None,
 			thunder_server_url,
 			thunder_event_starting_round,
+			thunder_strikes_on_player: 0,
+			thunder_strikes_on_enemy: 0,
 			ai_timeout: None,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			debug_info: DebugInfo {
@@ -491,10 +499,17 @@ impl AttackPhase {
 
 	fn handle_thunder_response(
 		&mut self,
-		first_response: crate::thunder::Response,
-		second_response: crate::thunder::Response,
+		first_response: Response,
+		second_response: Response,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
+		if matches!(&first_response, Response::LightningStruck { .. }) {
+			self.thunder_strikes_on_enemy += 1;
+		}
+		if matches!(&second_response, Response::LightningStruck { .. }) {
+			self.thunder_strikes_on_player += 1;
+		}
+
 		for cell in first_response.get_affected_cells(&self.enemy_board.board_size()) {
 			if !self.enemy_board.was_cell_attacked(cell)
 				&& let Some(result) = self.attack(
@@ -524,10 +539,34 @@ impl AttackPhase {
 		None
 	}
 
+	pub fn stats(&self) -> GameStats {
+		GameStats {
+			rounds: self.round.max(1),
+			thunder_strikes_on_player: self.thunder_strikes_on_player,
+			thunder_strikes_on_enemy: self.thunder_strikes_on_enemy,
+			thunder_cells_on_player: self.player_board.get_attacked_cells_by_thunder().count(),
+			thunder_cells_on_enemy: self.enemy_board.get_attacked_cells_by_thunder().count(),
+			// the player attacks the enemy board and vice versa
+			player: shot_stats(&self.enemy_board),
+			enemy: shot_stats(&self.player_board),
+		}
+	}
+
 	pub fn get_title(&self) -> String {
 		match self.turn {
 			BoardSide::Player => "Attack phase: your turn".to_string(),
 			BoardSide::Enemy => "Attack phase: enemy turn".to_string(),
 		}
 	}
+}
+
+fn shot_stats(board: &BoardState) -> ShotStats {
+	let mut stats = ShotStats::default();
+	for cell in board.get_attacked_cells_by_player() {
+		stats.shots += 1;
+		if board.get_attacked_ship_at(cell).is_some() {
+			stats.hits += 1;
+		}
+	}
+	stats
 }

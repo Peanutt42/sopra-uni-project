@@ -76,6 +76,16 @@ impl BoardState {
 			.copied()
 	}
 
+	/// returns only the cells that were attacked by a player (not by thunder strikes)
+	pub fn get_attacked_cells_by_player(&self) -> impl Iterator<Item = Position> {
+		self.cells_attacked_by_player.iter().copied()
+	}
+
+	/// returns only the cells that were attacked by thunder strikes
+	pub fn get_attacked_cells_by_thunder(&self) -> impl Iterator<Item = Position> {
+		self.cells_attacked_by_thunder.iter().copied()
+	}
+
 	/// returns HashMap of position to index of ship. no entry if no occupancy
 	fn get_ship_map(&self) -> HashMap<Position, usize> {
 		self.ships
