@@ -38,6 +38,11 @@ pub struct GameScreen {
 	#[serde(skip)]
 	go_to_start_screen: bool,
 	elapsed_seconds: f32,
+	#[serde(skip)]
+	storm_flash: f32,
+	/// (player_board_hit, enemy_board_hit)
+	#[serde(skip)]
+	storm_flash_target: (bool, bool),
 	phase: GamePhase,
 	#[serde(default)]
 	game_result: Option<GameResult>,
@@ -62,6 +67,8 @@ impl GameScreen {
 			area_id: egui::Id::unique("game_screen_menu"),
 			go_to_start_screen: false,
 			elapsed_seconds: 0.0,
+			storm_flash: 0.0,
+			storm_flash_target: (false, false),
 			phase,
 			game_result: None,
 		}
@@ -75,6 +82,10 @@ impl GameScreen {
 		_frame: u64,
 	) -> Option<Screen> {
 		self.elapsed_seconds += dt;
+		self.storm_flash = (self.storm_flash - dt / crate::assets::FLASH_DURATION_SECONDS).max(0.0);
+		if self.storm_flash == 0.0 {
+			self.storm_flash_target = (false, false);
+		}
 
 		if let Some(result) = self.game_result {
 			info!(Game, "Switching to EndScreen");
@@ -94,12 +105,18 @@ impl GameScreen {
 			return Some(start_screen);
 		}
 
-		if let GamePhase::Attack(attack_phase) = &mut self.phase
-			&& let Some(result) = attack_phase.update(
+		if let GamePhase::Attack(attack_phase) = &mut self.phase {
+			if let Some(result) = attack_phase.update(
 				#[cfg(any(feature = "debug", debug_assertions))]
 				&self.config,
 			) {
-			self.game_result = Some(result);
+				self.game_result = Some(result);
+			}
+			let target = attack_phase.consume_thunder_flash();
+			if target.0 || target.1 {
+				self.storm_flash = 1.0;
+				self.storm_flash_target = target;
+			}
 		}
 
 		None
@@ -129,7 +146,37 @@ impl GameScreen {
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &crate::Game) {
+		self.apply_storm_light(renderer, game);
 		self.phase.render(self, renderer, game);
+	}
+
+	fn storm_light_position(&self) -> cgmath::Vector3<f32> {
+		let target = self.storm_flash_target;
+		let layout = BoardLayout::new(self.config.board, false);
+
+		let mut pos = crate::assets::STORM_LIGHT_POSITION;
+		pos.z = match target {
+			(true, true) => 0.0,
+			(true, false) => layout.center_z(crate::board_layout::BoardSide::Player),
+			(false, true) => layout.center_z(crate::board_layout::BoardSide::Enemy),
+			(false, false) => return crate::assets::STORM_LIGHT_POSITION,
+		};
+		pos
+	}
+
+	fn apply_storm_light(&self, renderer: &mut Renderer, game: &crate::Game) {
+		let t = self.storm_flash.clamp(0.0, 1.0);
+		let base = crate::assets::STORM_LIGHT_COLOR;
+		let flash = crate::assets::FLASH_LIGHT_COLOR;
+		let color = base + (flash - base) * t;
+
+		renderer.gpu_context_mut().set_uniform_fields(
+			game.assets.light_uniform,
+			&[
+				("position", self.storm_light_position().into()),
+				("color", color.into()),
+			],
+		);
 	}
 
 	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) -> UICommand {

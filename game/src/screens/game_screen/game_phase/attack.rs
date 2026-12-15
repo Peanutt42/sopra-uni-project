@@ -1,5 +1,6 @@
 use crate::{
 	AIStrategy, AttackOutcome, BoardState, CellState, Config, EnemyBoardView, Game, Position,
+	ShipType,
 	board_layout::{BoardLayout, BoardSide},
 	rendering::ship_render::ship_transform,
 	screens::{
@@ -42,6 +43,11 @@ pub struct AttackPhase {
 	thunder_strikes_on_enemy: usize,
 	#[serde(skip)]
 	thunder_query: Option<ThunderQuery>,
+	#[serde(skip)]
+	thunder_flash_pending: bool,
+	/// (player_board_hit, enemy_board_hit)
+	#[serde(skip)]
+	thunder_flash_target: (bool, bool),
 	/// if Some, the time at wich the ai is "finished calculating" (currently the delay is just
 	/// artificial)
 	#[serde(skip)]
@@ -64,6 +70,8 @@ impl Clone for AttackPhase {
 			thunder_strikes_on_player: self.thunder_strikes_on_player,
 			thunder_strikes_on_enemy: self.thunder_strikes_on_enemy,
 			thunder_query: None, // cannot be cloned, clone simply needs to query again
+			thunder_flash_pending: false,
+			thunder_flash_target: (false, false),
 			ai_timeout: self.ai_timeout,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			debug_info: self.debug_info.clone(),
@@ -72,9 +80,9 @@ impl Clone for AttackPhase {
 }
 impl AttackPhase {
 	pub const CELL_COLOR_HIT: egui::Color32 =
-		Color32::from_rgba_unmultiplied_const(230, 60, 60, 170);
+		Color32::from_rgba_unmultiplied_const(230, 60, 60, 110);
 	pub const CELL_COLOR_MISS: egui::Color32 =
-		Color32::from_rgba_unmultiplied_const(70, 130, 220, 120);
+		Color32::from_rgba_unmultiplied_const(70, 130, 220, 70);
 
 	pub fn new(
 		player_board: BoardState,
@@ -94,6 +102,8 @@ impl AttackPhase {
 			starting_side,
 			round: 0,
 			thunder_query: None,
+			thunder_flash_pending: false,
+			thunder_flash_target: (false, false),
 			thunder_server_url,
 			thunder_event_starting_round,
 			thunder_strikes_on_player: 0,
@@ -113,50 +123,87 @@ impl AttackPhase {
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &Game) {
-		let bounds = game.assets.ship_bounds;
 		let layout = BoardLayout::new(self.player_board.board_size(), false);
 
-		let ship_transforms = self
-			.player_board
-			.ships()
-			.iter()
-			.map(|ship| ship_transform(ship, BoardSide::Player, &layout, &bounds))
-			.chain({
-				#[cfg(any(feature = "debug", debug_assertions))]
-				let ships: Box<dyn std::iter::Iterator<Item = &crate::Ship>> =
-					if self.debug_info.cheat_show_enemy_ships {
+		let collect_ship_transforms = |ship_type: ShipType| {
+			self.player_board
+				.ships()
+				.iter()
+				.filter(|ship| ship.ship_type() == ship_type)
+				.map(|ship| {
+					ship_transform(
+						ship,
+						BoardSide::Player,
+						&layout,
+						game.assets.get_model_bounds_for_ship_type(ship.ship_type()),
+					)
+				})
+				.chain({
+					#[cfg(any(feature = "debug", debug_assertions))]
+					let ships: Box<
+						dyn std::iter::Iterator<Item = &crate::Ship>,
+					> = if self.debug_info.cheat_show_enemy_ships {
 						Box::new(self.enemy_board.ships().iter())
 					} else {
 						Box::new(self.enemy_board.get_all_sunken_ships())
 					};
-				#[cfg(not(any(feature = "debug", debug_assertions)))]
-				let ships = self.enemy_board.get_all_sunken_ships();
-				ships.map(|ship| ship_transform(ship, BoardSide::Enemy, &layout, &bounds))
-			})
-			.collect::<Vec<_>>();
+					#[cfg(not(any(feature = "debug", debug_assertions)))]
+					let ships = self.enemy_board.get_all_sunken_ships();
+					ships.filter(|s| s.ship_type() == ship_type).map(|ship| {
+						ship_transform(
+							ship,
+							BoardSide::Enemy,
+							&layout,
+							game.assets.get_model_bounds_for_ship_type(ship.ship_type()),
+						)
+					})
+				})
+				.collect::<Vec<_>>()
+		};
 
-		let scene = game.assets;
+		let explorer_ship_transforms = collect_ship_transforms(ShipType::Explorer);
+		let cruiser_ship_transforms = collect_ship_transforms(ShipType::Cruiser);
+		let mothership_transforms = collect_ship_transforms(ShipType::Mothership);
+
 		renderer.set_instances(
-			scene.ship_instances,
-			ship_transforms
+			game.assets.explorer_ship_instances,
+			explorer_ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+		renderer.set_instances(
+			game.assets.cruiser_ship_instances,
+			cruiser_ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+		renderer.set_instances(
+			game.assets.mothership_instances,
+			mothership_transforms
 				.iter()
 				.map(Transform::to_model_instance_data)
 				.collect(),
 		);
 
 		renderer.submit_draw(
-			DrawCommand::new(scene.default_shader, game.assets.ship_mesh)
-				.with_instances(scene.ship_instances)
-				.with_named_bind_group("camera", scene.camera_bind_group)
-				.with_named_bind_group("light", scene.light_bind_group),
+			DrawCommand::new(game.assets.default_shader, game.assets.explorer_ship_mesh)
+				.with_instances(game.assets.explorer_ship_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
 		);
-
-		renderer.gpu_context_mut().set_uniform_fields(
-			scene.light_uniform,
-			&[
-				("position", [0.0, 20.0, 0.0].into()),
-				("color", [0.05, 0.38, 0.5].into()),
-			],
+		renderer.submit_draw(
+			DrawCommand::new(game.assets.default_shader, game.assets.cruiser_ship_mesh)
+				.with_instances(game.assets.cruiser_ship_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
+		);
+		renderer.submit_draw(
+			DrawCommand::new(game.assets.default_shader, game.assets.mothership_mesh)
+				.with_instances(game.assets.mothership_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
 		);
 	}
 
@@ -503,12 +550,16 @@ impl AttackPhase {
 		second_response: Response,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
-		if matches!(&first_response, Response::LightningStruck { .. }) {
+		let enemy_hit = matches!(&first_response, Response::LightningStruck { .. });
+		let player_hit = matches!(&second_response, Response::LightningStruck { .. });
+		if enemy_hit {
 			self.thunder_strikes_on_enemy += 1;
 		}
-		if matches!(&second_response, Response::LightningStruck { .. }) {
+		if player_hit {
 			self.thunder_strikes_on_player += 1;
 		}
+		self.thunder_flash_target = (enemy_hit, player_hit);
+		self.thunder_flash_pending = self.thunder_flash_target.0 || self.thunder_flash_target.1;
 
 		for cell in first_response.get_affected_cells(&self.enemy_board.board_size()) {
 			if !self.enemy_board.was_cell_attacked(cell)
@@ -537,6 +588,15 @@ impl AttackPhase {
 		}
 
 		None
+	}
+
+	/// (player_board_hit, enemy_board_hit)
+	pub fn consume_thunder_flash(&mut self) -> (bool, bool) {
+		if !self.thunder_flash_pending {
+			self.thunder_flash_target = (false, false);
+		}
+		self.thunder_flash_pending = false;
+		self.thunder_flash_target
 	}
 
 	pub fn stats(&self) -> GameStats {

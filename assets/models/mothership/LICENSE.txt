@@ -1,0 +1,11 @@
+SOURCE:
+https://sketchfab.com/3d-models/low-poly-uss-nimitz-acc8e2ab9cff4f6aa41c7f6db5e59abb#download
+
+MODIFICATIONS:
+- decimated areas with high amount of vertices where detail was not needed
+- recalculated normals
+- compressed using https://convert3d.org/app/compress
+- re-exported .glb to .glb using blender to remove quantization and compression not supported by model loading library
+
+ATTRIBUTION:
+"Low-poly Uss nimitz" (https://skfb.ly/pIKwZ) by SIpriv is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).

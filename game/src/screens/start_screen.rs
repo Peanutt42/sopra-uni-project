@@ -77,8 +77,9 @@ impl StartScreen {
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &crate::Game) {
-		let ship_instances = game.assets.ship_instances;
-		renderer.set_instances(ship_instances, Vec::new());
+		renderer.set_instances(game.assets.explorer_ship_instances, Vec::new());
+		renderer.set_instances(game.assets.cruiser_ship_instances, Vec::new());
+		renderer.set_instances(game.assets.mothership_instances, Vec::new());
 	}
 
 	pub fn get_camera(&self) -> Camera {

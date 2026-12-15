@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use cgmath::{Vector3, vec3};
 use rodio::{Decoder, decoder::LoopedDecoder};
 use serde::{Deserialize, Serialize};
 use sphynx_rendering::{
@@ -8,20 +9,31 @@ use sphynx_rendering::{
 	load_centered_glb_model, sphynx_wesl_include::include_wesl, wesl_builder,
 };
 
-use crate::rendering::Water;
+use crate::{ShipType, rendering::Water};
 
 const DEFAULT_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "default");
 
 const STORM_AT_SEA_BACKGROUND_LOOP: &[u8] =
 	include_bytes!("../../assets/audio/storm_at_sea_looping.ogg");
 
+pub const STORM_LIGHT_POSITION: Vector3<f32> = vec3(0.0, 20.0, 0.0);
+pub const STORM_LIGHT_COLOR: Vector3<f32> = vec3(0.02, 0.05, 0.09);
+pub const FLASH_LIGHT_COLOR: Vector3<f32> = vec3(14.0, 14.0, 14.0);
+pub const FLASH_DURATION_SECONDS: f32 = 0.2;
+
 /// all gpu assets created by the game at the start, resources are owned by the engine
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
 pub struct Assets {
 	pub default_shader: ShaderHandle,
-	pub ship_mesh: MeshHandle,
-	pub ship_bounds: ModelBounds,
-	pub ship_instances: InstanceBufferHandle,
+	pub explorer_ship_mesh: MeshHandle,
+	pub explorer_ship_bounds: ModelBounds,
+	pub explorer_ship_instances: InstanceBufferHandle,
+	pub cruiser_ship_mesh: MeshHandle,
+	pub cruiser_ship_bounds: ModelBounds,
+	pub cruiser_ship_instances: InstanceBufferHandle,
+	pub mothership_mesh: MeshHandle,
+	pub mothership_bounds: ModelBounds,
+	pub mothership_instances: InstanceBufferHandle,
 	pub camera_uniform: UniformBufferHandle,
 	pub camera_bind_group: BindGroupHandle,
 	pub light_uniform: UniformBufferHandle,
@@ -52,7 +64,10 @@ impl Assets {
 		);
 		gpu_context.set_uniform_fields(
 			light_uniform,
-			&[("position", [0.0; 3].into()), ("color", [0.0; 3].into())],
+			&[
+				("position", STORM_LIGHT_POSITION.into()),
+				("color", STORM_LIGHT_COLOR.into()),
+			],
 		);
 
 		let default_shader = gpu_context.create_shader(
@@ -63,24 +78,43 @@ impl Assets {
 				.uniform("light", light_uniform),
 		);
 
-		let (ship, ship_bounds) = load_centered_glb_model(
-			include_bytes!("../../assets/models/demo_ship/demo_ship.glb") as &[u8],
-			gpu_context.device(),
-		)
-		.expect("failed to load ship model");
-		let ship_mesh = gpu_context.register_mesh(ship);
-		let ship_instances = gpu_context.register_instance_buffer(InstanceBuffer::new(
-			vec![Transform::default().to_model_instance_data()],
-			gpu_context.device(),
+		let mut load_ship = |bytes: &[u8]| {
+			let (ship, ship_bounds) = load_centered_glb_model(bytes, gpu_context.device())
+				.expect("failed to load ship model");
+			let ship_mesh = gpu_context.register_mesh(ship);
+			let ship_instances = gpu_context.register_instance_buffer(InstanceBuffer::new(
+				vec![Transform::default().to_model_instance_data()],
+				gpu_context.device(),
+			));
+
+			(ship_mesh, ship_bounds, ship_instances)
+		};
+
+		let (explorer_ship_mesh, explorer_ship_bounds, explorer_ship_instances) = load_ship(
+			include_bytes!("../../assets/models/submarine/submarine.glb"),
+		);
+
+		let (cruiser_ship_mesh, cruiser_ship_bounds, cruiser_ship_instances) = load_ship(
+			include_bytes!("../../assets/models/demo_ship/demo_ship.glb"),
+		);
+
+		let (mothership_mesh, mothership_bounds, mothership_instances) = load_ship(include_bytes!(
+			"../../assets/models/mothership/mothership.glb"
 		));
 
 		let water = Water::new(gpu_context, camera_bind_group, light_bind_group);
 
 		Self {
 			default_shader,
-			ship_mesh,
-			ship_bounds,
-			ship_instances,
+			explorer_ship_mesh,
+			explorer_ship_bounds,
+			explorer_ship_instances,
+			cruiser_ship_mesh,
+			cruiser_ship_bounds,
+			cruiser_ship_instances,
+			mothership_mesh,
+			mothership_bounds,
+			mothership_instances,
 			camera_bind_group,
 			camera_uniform,
 			light_bind_group,
@@ -92,5 +126,13 @@ impl Assets {
 	pub fn get_storm_at_sea_background_loop() -> LoopedDecoder<Cursor<&'static [u8]>> {
 		Decoder::new_looped(Cursor::new(STORM_AT_SEA_BACKGROUND_LOOP))
 			.expect("failed to load storm at sea background loop ogg file contents")
+	}
+
+	pub fn get_model_bounds_for_ship_type(&self, ship_type: ShipType) -> &ModelBounds {
+		match ship_type {
+			ShipType::Explorer => &self.explorer_ship_bounds,
+			ShipType::Cruiser | ShipType::CustomLength(_) => &self.cruiser_ship_bounds,
+			ShipType::Mothership => &self.mothership_bounds,
+		}
 	}
 }
