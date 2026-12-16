@@ -475,7 +475,7 @@ impl AttackPhase {
 			self.ai_timeout = Some(Instant::now() + AI_THINK_DELAY);
 		}
 
-		if !was_thunder && attacker != self.starting_side {
+		if !was_thunder && !hit && attacker != self.starting_side {
 			self.try_query_thunder();
 
 			self.round += 1;
