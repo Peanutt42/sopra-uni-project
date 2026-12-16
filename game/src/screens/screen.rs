@@ -4,6 +4,7 @@ use crate::{
 	ui::UICommand,
 };
 use serde::{Deserialize, Serialize};
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_rendering::{Camera, Renderer};
 
@@ -23,13 +24,14 @@ impl Screen {
 		&mut self,
 		continue_running: &mut bool,
 		input: &Input,
+		audio: Option<&AudioManager>,
 		hecs_world: &mut hecs::World,
 		dt: f32,
 		frame: u64,
 	) -> Option<Screen> {
 		match self {
 			Self::Start(start) => start.update(continue_running, input, hecs_world, dt, frame),
-			Self::Game(game) => game.update(input, hecs_world, dt, frame),
+			Self::Game(game) => game.update(input, audio, hecs_world, dt, frame),
 			Self::End(end) => end.update(input, dt, frame),
 		}
 	}
@@ -43,10 +45,15 @@ impl Screen {
 	}
 
 	#[must_use]
-	pub fn egui_render(&mut self, ctx: &egui::Context, camera: &Camera) -> UICommand {
+	pub fn egui_render(
+		&mut self,
+		ctx: &egui::Context,
+		camera: &Camera,
+		audio: Option<&AudioManager>,
+	) -> UICommand {
 		match self {
 			Self::Start(start) => start.egui_render(ctx),
-			Self::Game(game) => game.egui_render(ctx, camera),
+			Self::Game(game) => game.egui_render(ctx, camera, audio),
 			Self::End(end) => end.egui_render(ctx),
 		}
 	}

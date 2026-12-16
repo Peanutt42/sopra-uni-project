@@ -1,5 +1,7 @@
+use std::{cell::RefCell, io::Cursor};
+
 use rodio::{
-	MixerDeviceSink, Player,
+	Decoder, MixerDeviceSink, Player,
 	cpal::{self, traits::HostTrait},
 };
 use sphynx_logging::{error, info};
@@ -8,6 +10,7 @@ pub struct AudioManager {
 	#[allow(unused)]
 	device: MixerDeviceSink,
 	background_loop_player: Player,
+	effect_players: RefCell<Vec<Player>>,
 }
 impl Default for AudioManager {
 	fn default() -> Self {
@@ -43,10 +46,29 @@ impl AudioManager {
 		Self {
 			device,
 			background_loop_player,
+			effect_players: RefCell::new(Vec::new()),
 		}
 	}
 
 	pub fn get_background_loop_player(&self) -> &Player {
 		&self.background_loop_player
+	}
+
+	pub fn play_effect(&self, source: Decoder<Cursor<&'static [u8]>>, volume: f32, speed: f32) {
+		self.play_effect_custom(|player| {
+			player.set_volume(volume);
+			player.set_speed(speed);
+			player.append(source);
+			player.play();
+		});
+	}
+
+	pub fn play_effect_custom(&self, build: impl FnOnce(&Player)) {
+		let mut players = self.effect_players.borrow_mut();
+		players.retain(|p| !p.empty());
+
+		let player = Player::connect_new(self.device.mixer());
+		build(&player);
+		players.push(player);
 	}
 }

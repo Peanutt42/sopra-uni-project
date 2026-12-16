@@ -1,6 +1,6 @@
 use crate::{
-	AIStrategy, AttackOutcome, BoardState, CellState, Config, EnemyBoardView, Game, Position,
-	ShipType,
+	AIStrategy, Assets, AttackOutcome, BoardState, CellState, Config, EnemyBoardView, Game,
+	Position, ShipType,
 	board_layout::{BoardLayout, BoardSide},
 	rendering::ship_render::ship_transform,
 	screens::{
@@ -12,7 +12,9 @@ use crate::{
 	thunder::{Request, Response, ThunderQuery},
 };
 use egui::{Color32, Context, LayerId, PointerButton, Stroke};
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
+use sphynx_audio::AudioManager;
 use sphynx_logging::{debug, error};
 use sphynx_rendering::{Camera, DrawCommand, Renderer, Transform};
 use web_time::{Duration, Instant};
@@ -207,7 +209,12 @@ impl AttackPhase {
 		);
 	}
 
-	pub fn egui_render(game_screen: &mut GameScreen, ctx: &Context, camera: &Camera) {
+	pub fn egui_render(
+		game_screen: &mut GameScreen,
+		ctx: &Context,
+		camera: &Camera,
+		audio: Option<&AudioManager>,
+	) {
 		let GameScreen {
 			phase,
 			config,
@@ -234,6 +241,7 @@ impl AttackPhase {
 					BoardSide::Player,
 					cell,
 					false,
+					audio,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				);
@@ -252,7 +260,7 @@ impl AttackPhase {
 			}
 
 			if attack_phase.ai_timeout.is_none() {
-				*game_result = attack_phase.run_ai_turn(config, ai_strategy);
+				*game_result = attack_phase.run_ai_turn(config, ai_strategy, audio);
 			}
 		}
 
@@ -389,6 +397,7 @@ impl AttackPhase {
 
 	pub fn update(
 		&mut self,
+		audio: Option<&AudioManager>,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		if let Some(query) = &mut self.thunder_query
@@ -400,7 +409,29 @@ impl AttackPhase {
 						Game,
 						"thunder event responses from server: {first_response:?} (on enemy field), {second_response:?} (on player field)"
 					);
+
+					if let Some(audio) = audio {
+						let mut thunder_strikes = 0;
+						if matches!(first_response, Response::LightningStruck { .. }) {
+							thunder_strikes += 1;
+						}
+						if matches!(second_response, Response::LightningStruck { .. }) {
+							thunder_strikes += 1;
+						}
+						if thunder_strikes != 0 {
+							let count_multiplier = if thunder_strikes == 2 { 1.5 } else { 1.0 };
+							let volume = rand::rng().random_range(0.7..1.4) * count_multiplier;
+							let speed = rand::rng().random_range(0.8..1.2);
+							debug!(
+								Audio,
+								"playing thunder sound ({thunder_strikes} strikes): volume={volume}, speed={speed}"
+							);
+							audio.play_effect(Assets::get_thunder_clap_sound(), volume, speed);
+						}
+					}
+
 					if let Some(result) = self.handle_thunder_response(
+						audio,
 						first_response,
 						second_response,
 						#[cfg(any(feature = "debug", debug_assertions))]
@@ -428,6 +459,7 @@ impl AttackPhase {
 		attacker: BoardSide,
 		cell: Position,
 		was_thunder: bool,
+		audio: Option<&AudioManager>,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		let board_being_attacked = match attacker {
@@ -438,6 +470,33 @@ impl AttackPhase {
 			.attack(cell, was_thunder)
 			.expect("invalid attack was performed (out-of-bounds or already attacked)");
 		let hit = cell_state.is_hit();
+
+		if let Some(audio) = audio {
+			if cell_state == CellState::SunkenShip {
+				let count = board_being_attacked
+					.get_attacked_ship_at(cell)
+					.unwrap()
+					.ship_type()
+					.cell_count();
+
+				// play alarm for the length of the ship
+				audio.play_effect_custom(|player| {
+					for _ in 0..count {
+						player.append(Assets::get_alarm_sound());
+					}
+					player.play();
+				});
+
+				debug!(
+					Audio,
+					"playing alarm sound {count} times as ship was sunken"
+				);
+			}
+			if hit {
+				debug!(Audio, "playing explosion sound");
+				audio.play_effect(Assets::get_explosion_sound(), 1.0, 1.0);
+			}
+		}
 
 		if attacker == BoardSide::Enemy {
 			// cell_state is Err if attack was invalid (position out of bounds or already attacked)
@@ -493,7 +552,13 @@ impl AttackPhase {
 
 	/// fires a single shot. if that shot is a hit then the AIs turn stays and the ai takes another shot (after the artificial delay)
 	#[must_use]
-	fn run_ai_turn(&mut self, config: &Config, ai: &mut impl AIStrategy) -> Option<GameResult> {
+	fn run_ai_turn(
+		&mut self,
+		config: &Config,
+		ai: &mut impl AIStrategy,
+
+		audio: Option<&AudioManager>,
+	) -> Option<GameResult> {
 		let cell_count = self.player_board.board_size().get_volume();
 		if self.player_board.get_attacked_cells().count() >= cell_count {
 			self.turn = BoardSide::Player;
@@ -512,6 +577,7 @@ impl AttackPhase {
 			BoardSide::Enemy,
 			cell,
 			false,
+			audio,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			config,
 		)
@@ -546,6 +612,7 @@ impl AttackPhase {
 
 	fn handle_thunder_response(
 		&mut self,
+		audio: Option<&AudioManager>,
 		first_response: Response,
 		second_response: Response,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
@@ -567,6 +634,7 @@ impl AttackPhase {
 					BoardSide::Player,
 					cell,
 					true,
+					audio,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				) {
@@ -580,6 +648,7 @@ impl AttackPhase {
 					BoardSide::Enemy,
 					cell,
 					true,
+					audio,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				) {

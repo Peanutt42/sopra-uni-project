@@ -16,4 +16,10 @@
 
 ## Audio:
 
-- storm_at_sea: `./audio/storm_at_sea_looping.ogg` see [audio/storm_at_sea_LICENSE.txt](audio/storm_at_sea_LICENSE.txt) (Pixabay Content License)
+- background_loop: `./audio/background_loop.ogg` see [audio/background_loop_LICENSE.txt](audio/background_loop_LICENSE.txt) (Pixabay Content License)
+
+- alarm: `./audio/alarm.ogg` see [audio/alarm_LICENSE.txt](audio/alarm_LICENSE.txt) (Pixabay Content License)
+
+- explosion: `./audio/explosion.ogg` see [audio/explosion_LICENSE.txt](audio/explosion_LICENSE.txt) (Pixabay Content License)
+
+- thunder_clap: `./audio/thunder_clap.ogg` see [audio/thunder_clap_LICENSE.txt](audio/thunder_clap_LICENSE.txt) (Pixabay Content License)

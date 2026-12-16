@@ -49,14 +49,18 @@ pub unsafe fn sphynx_engine_game_render(game: *const Game, renderer: &mut Render
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
-pub unsafe fn sphynx_engine_game_egui_render(game: *mut Game, ctx: &egui::Context) {
+pub unsafe fn sphynx_engine_game_egui_render(
+	game: *mut Game,
+	ctx: &egui::Context,
+	audio: Option<&AudioManager>,
+) {
 	if game.is_null() {
 		return;
 	}
 
 	let game = unsafe { &mut *game };
 
-	crate::game_egui_render(game, ctx);
+	crate::game_egui_render(game, ctx, audio);
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]

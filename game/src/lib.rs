@@ -110,7 +110,7 @@ pub fn game_update(
 
 		if background_loop_player.empty() {
 			background_loop_player.set_volume(0.0); // gets increased later
-			background_loop_player.append(Assets::get_storm_at_sea_background_loop());
+			background_loop_player.append(Assets::get_background_loop());
 
 			game.background_loop_start = Some(Instant::now());
 		} else {
@@ -118,21 +118,26 @@ pub fn game_update(
 				.background_loop_start
 				.map(|s| s.elapsed())
 				.unwrap_or(Duration::ZERO);
-			// takes 2 seconds to reach full volume
-			let background_volume = background_play_time
-				.min(Duration::from_secs(2))
-				.as_secs_f32()
-				/ 2.0;
+			// takes 2 seconds to reach 75% volume
+			let background_volume = 0.75
+				* (background_play_time
+					.min(Duration::from_secs(2))
+					.as_secs_f32()
+					/ 2.0);
 
 			background_loop_player.set_volume(background_volume);
 		}
 	}
 
 	let mut continue_running = true;
-	if let Some(new_screen) =
-		game.screen
-			.update(&mut continue_running, input, &mut game.world, dt, frame)
-	{
+	if let Some(new_screen) = game.screen.update(
+		&mut continue_running,
+		input,
+		audio,
+		&mut game.world,
+		dt,
+		frame,
+	) {
 		game.screen = new_screen;
 	}
 	continue_running
@@ -161,12 +166,12 @@ pub fn game_render(game: &Game, renderer: &mut Renderer) {
 	renderer.submit_draw(game.assets.water.draw_command());
 }
 
-pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
+pub fn game_egui_render(game: &mut Game, ctx: &egui::Context, audio: Option<&AudioManager>) {
 	let viewport = ctx.viewport_rect();
 	let aspect = Camera::get_aspect(viewport.width(), viewport.height());
 	let camera = game.screen.get_camera(aspect);
 
-	match game.screen.egui_render(ctx, &camera) {
+	match game.screen.egui_render(ctx, &camera, audio) {
 		UICommand::None => {}
 		UICommand::OpenHelpPage => game.help_page.open(),
 	}
