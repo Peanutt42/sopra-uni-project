@@ -1,18 +1,66 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use syn::{DeriveInput, ext::IdentExt, parse_macro_input};
+use syn::{
+	DeriveInput, Ident, LitStr, Token, ext::IdentExt,
+	parse::{Parse, ParseStream},
+	parse_macro_input,
+};
 
-/// simply adds derive for [`Debug`], [`Clone`], [`serde::Serialize`],
-/// [`serde::Deserialize`], [`sphynx_hecs_component::reflection::Reflect`] and [`sphynx_hecs_component::HECSComponent`]. nothing more.
-/// the [`sphynx_hecs_component::ComponentType`] registering magic is done in the
-/// [`derive_hecs_component`] implementation
+struct HecsComponentArgs {
+	/// path to a function returning `Self`, used when `Default` cannot be derived field-by-field
+	/// (e.g. for `cgmath::Vector3`, which does not implement `Default`)
+	default_fn: Option<Ident>,
+}
+
+impl Parse for HecsComponentArgs {
+	fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+		let mut default_fn = None;
+		while !input.is_empty() {
+			let key: Ident = input.parse()?;
+			if key != "default" {
+				return Err(syn::Error::new_spanned(key, "unknown `hecs_component` option"));
+			}
+			input.parse::<Token![=]>()?;
+			let path: LitStr = input.parse()?;
+			default_fn = Some(path.parse()?);
+			if input.peek(Token![,]) {
+				input.parse::<Token![,]>()?;
+			}
+		}
+		Ok(Self { default_fn })
+	}
+}
+
+/// adds derives for [`Debug`], [`Clone`], [`serde::Serialize`], [`serde::Deserialize`],
+/// [`sphynx_hecs_component::reflection::Reflect`], [`sphynx_hecs_component::HECSComponent`]
+/// and [`Default`]. Use `#[hecs_component(default = "fn_name")]` when the type cannot derive
+/// `Default` (e.g. `cgmath::Vector3` fields); the named function must return `Self`.
 #[proc_macro_attribute]
-pub fn hecs_component(_attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn hecs_component(attr: TokenStream, item: TokenStream) -> TokenStream {
+	let args = parse_macro_input!(attr as HecsComponentArgs);
+	let input = parse_macro_input!(item as DeriveInput);
+	let name = &input.ident;
+
+	let default_derive = if args.default_fn.is_some() {
+		quote!()
+	} else {
+		quote!(::std::default::Default,)
+	};
+	let default_impl = args.default_fn.map(|path| {
+		quote! {
+			impl ::std::default::Default for #name {
+				fn default() -> Self {
+					#path()
+				}
+			}
+		}
+	});
+
 	let mut expanded: TokenStream = quote! {
 		#[derive(
 			::std::fmt::Debug,
 			::std::clone::Clone,
-			::std::default::Default,
+			#default_derive
 			::sphynx_hecs_component::serde::Serialize,
 			::sphynx_hecs_component::serde::Deserialize,
 			::sphynx_hecs_component::Reflect,
@@ -21,7 +69,12 @@ pub fn hecs_component(_attr: TokenStream, item: TokenStream) -> TokenStream {
 		#[serde(crate = "::sphynx_hecs_component::serde")]
 	}
 	.into();
-	expanded.extend(item);
+	let item_tokens: TokenStream = quote! { #input }.into();
+	expanded.extend(item_tokens);
+	if let Some(default_impl) = default_impl {
+		let impl_tokens: TokenStream = quote! { #default_impl }.into();
+		expanded.extend(impl_tokens);
+	}
 	expanded
 }
 

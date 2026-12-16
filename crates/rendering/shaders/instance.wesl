@@ -7,4 +7,5 @@ struct InstanceData {
 	@location(7) rotation_0: vec3<f32>,
 	@location(8) rotation_1: vec3<f32>,
 	@location(9) rotation_2: vec3<f32>,
+	@location(10) color: vec4<f32>,
 }

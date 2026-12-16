@@ -1243,6 +1243,7 @@ dependencies = [
  "sphynx_audio",
  "sphynx_egui",
  "sphynx_hecs_component",
+ "sphynx_hecs_component_derive",
  "sphynx_input",
  "sphynx_logging",
  "sphynx_rendering",
@@ -3634,6 +3635,7 @@ dependencies = [
 name = "sphynx_hecs_component"
 version = "0.1.0"
 dependencies = [
+ "cgmath-next",
  "hecs",
  "inventory",
  "serde",

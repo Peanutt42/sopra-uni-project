@@ -1,6 +1,7 @@
 dictionaries = ["en_us", "en_gb", "de"]
 words = [
 	"BRDF",
+	"CALMDOWN",
 	"CLICKUPER",
 	"CLICOLOR",
 	"ECS",
@@ -32,6 +33,7 @@ words = [
 	"cranelift",
 	"datatypes",
 	"debouncer",
+	"despawn",
 	"direnv",
 	"dirsfirst",
 	"egui",
@@ -88,6 +90,7 @@ words = [
 	"serde",
 	"shader",
 	"shaders",
+	"smoothstep",
 	"srgb",
 	"stdenv",
 	"sublicense",

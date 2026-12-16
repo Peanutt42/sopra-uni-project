@@ -1,6 +1,6 @@
 use crate::{
-	ComplexAIStrategy, Config, GameSaveName, Screen,
-	board_layout::{BOARD_Y, BoardLayout, ContentBounds},
+	ComplexAIStrategy, Config, GameSaveName, Position, Screen,
+	board_layout::{BOARD_Y, BoardLayout, BoardSide, ContentBounds},
 	screens::{
 		EndScreen, StartScreen,
 		end_screen::{GameResult, GameStats},
@@ -110,6 +110,7 @@ impl GameScreen {
 		if let GamePhase::Attack(attack_phase) = &mut self.phase {
 			if let Some(result) = attack_phase.update(
 				audio,
+				hecs_world,
 				#[cfg(any(feature = "debug", debug_assertions))]
 				&self.config,
 			) {
@@ -124,6 +125,17 @@ impl GameScreen {
 		}
 
 		None
+	}
+
+	pub fn board_size(&self) -> crate::BoardSize {
+		self.config.board
+	}
+
+	pub fn is_cell_hidden(&self, side: BoardSide, cell: Position) -> bool {
+		match &self.phase {
+			GamePhase::Attack(attack_phase) => attack_phase.is_cell_hidden(side, cell),
+			GamePhase::Placement(_) => false,
+		}
 	}
 
 	pub fn get_camera(&self, aspect_ratio: f32) -> Camera {
@@ -188,6 +200,7 @@ impl GameScreen {
 		ctx: &Context,
 		camera: &Camera,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 	) -> UICommand {
 		let mut go_to_start = false;
 		let mut command = UICommand::None;
@@ -239,7 +252,7 @@ impl GameScreen {
 				GamePhase::anchored_egui_render(self, ui);
 			});
 
-		GamePhase::egui_render(self, ctx, camera, audio);
+		GamePhase::egui_render(self, ctx, camera, audio, hecs_world);
 
 		if go_to_start {
 			self.go_to_start_screen = true;

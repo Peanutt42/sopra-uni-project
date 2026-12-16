@@ -1,5 +1,6 @@
 use crate::{
-	Config,
+	BoardSize, Config, Position,
+	board_layout::BoardSide,
 	screens::{EndScreen, GameScreen, StartScreen},
 	ui::UICommand,
 };
@@ -36,6 +37,22 @@ impl Screen {
 		}
 	}
 
+	/// board size used by fog particles, if the current screen has a board
+	pub fn board_size(&self) -> Option<BoardSize> {
+		match self {
+			Self::Game(game) => Some(game.board_size()),
+			_ => None,
+		}
+	}
+
+	/// whether a cell is currently covered by fog
+	pub fn is_cell_hidden(&self, side: BoardSide, cell: Position) -> bool {
+		match self {
+			Self::Game(game) => game.is_cell_hidden(side, cell),
+			_ => false,
+		}
+	}
+
 	pub fn render(&self, renderer: &mut Renderer, game: &crate::Game) {
 		match self {
 			Self::Start(start) => start.render(renderer, game),
@@ -50,10 +67,11 @@ impl Screen {
 		ctx: &egui::Context,
 		camera: &Camera,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 	) -> UICommand {
 		match self {
 			Self::Start(start) => start.egui_render(ctx),
-			Self::Game(game) => game.egui_render(ctx, camera, audio),
+			Self::Game(game) => game.egui_render(ctx, camera, audio, hecs_world),
 			Self::End(end) => end.egui_render(ctx),
 		}
 	}

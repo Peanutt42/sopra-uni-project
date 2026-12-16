@@ -207,6 +207,28 @@ impl AttackPhase {
 				.with_named_bind_group("camera", game.assets.camera_bind_group)
 				.with_named_bind_group("light", game.assets.light_bind_group),
 		);
+
+		let bounds = game.assets.particle_bounds.size();
+		let model_diameter = bounds.x.max(bounds.y).max(bounds.z);
+		let mut particle_instances = crate::particles::fire::instances(&game.world, model_diameter);
+		particle_instances.extend(crate::particles::fog::instances(&game.world, model_diameter));
+		let particle_count = particle_instances.len();
+		renderer.set_instances(game.assets.particle_instances, particle_instances);
+		if particle_count > 0 {
+			renderer.submit_draw(
+				DrawCommand::new(game.assets.particle_shader, game.assets.particle_mesh)
+					.with_instances(game.assets.particle_instances)
+					.with_named_bind_group("camera", game.assets.camera_bind_group),
+			);
+		}
+	}
+
+	/// cells hidden by fog are the enemy cells the player has not attacked yet
+	pub fn is_cell_hidden(&self, side: BoardSide, cell: Position) -> bool {
+		match side {
+			BoardSide::Player => false,
+			BoardSide::Enemy => !self.enemy_board.was_cell_attacked(cell),
+		}
 	}
 
 	pub fn egui_render(
@@ -214,6 +236,7 @@ impl AttackPhase {
 		ctx: &Context,
 		camera: &Camera,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 	) {
 		let GameScreen {
 			phase,
@@ -255,6 +278,7 @@ impl AttackPhase {
 					cell,
 					false,
 					audio,
+					hecs_world,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				);
@@ -273,7 +297,7 @@ impl AttackPhase {
 			}
 
 			if attack_phase.ai_timeout.is_none() {
-				*game_result = attack_phase.run_ai_turn(config, ai_strategy, audio);
+				*game_result = attack_phase.run_ai_turn(config, ai_strategy, audio, hecs_world);
 			}
 		}
 
@@ -389,6 +413,7 @@ impl AttackPhase {
 	pub fn update(
 		&mut self,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		if let Some(query) = &mut self.thunder_query
@@ -425,6 +450,7 @@ impl AttackPhase {
 						audio,
 						first_response,
 						second_response,
+						hecs_world,
 						#[cfg(any(feature = "debug", debug_assertions))]
 						config,
 					) {
@@ -451,8 +477,10 @@ impl AttackPhase {
 		cell: Position,
 		was_thunder: bool,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
+		let layout = BoardLayout::new(self.player_board.board_size(), false);
 		let board_being_attacked = match attacker {
 			BoardSide::Player => &mut self.enemy_board,
 			BoardSide::Enemy => &mut self.player_board,
@@ -487,6 +515,13 @@ impl AttackPhase {
 				debug!(Audio, "playing explosion sound");
 				audio.play_effect(Assets::get_explosion_sound(), 1.0, 1.0);
 			}
+		}
+		if hit {
+			let attacked_side = match attacker {
+				BoardSide::Player => BoardSide::Enemy,
+				BoardSide::Enemy => BoardSide::Player,
+			};
+			crate::particles::fire::spawn_hit(hecs_world, layout.cell_center(attacked_side, cell));
 		}
 
 		if attacker == BoardSide::Enemy {
@@ -547,8 +582,8 @@ impl AttackPhase {
 		&mut self,
 		config: &Config,
 		ai: &mut impl AIStrategy,
-
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 	) -> Option<GameResult> {
 		let cell_count = self.player_board.board_size().get_volume();
 		if self.player_board.get_attacked_cells().count() >= cell_count {
@@ -569,6 +604,7 @@ impl AttackPhase {
 			cell,
 			false,
 			audio,
+			hecs_world,
 			#[cfg(any(feature = "debug", debug_assertions))]
 			config,
 		)
@@ -606,6 +642,7 @@ impl AttackPhase {
 		audio: Option<&AudioManager>,
 		first_response: Response,
 		second_response: Response,
+		hecs_world: &mut hecs::World,
 		#[cfg(any(feature = "debug", debug_assertions))] config: &Config,
 	) -> Option<GameResult> {
 		let enemy_hit = matches!(&first_response, Response::LightningStruck { .. });
@@ -626,6 +663,7 @@ impl AttackPhase {
 					cell,
 					true,
 					audio,
+					hecs_world,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				) {
@@ -640,6 +678,7 @@ impl AttackPhase {
 					cell,
 					true,
 					audio,
+					hecs_world,
 					#[cfg(any(feature = "debug", debug_assertions))]
 					config,
 				) {

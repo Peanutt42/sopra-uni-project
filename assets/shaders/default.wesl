@@ -35,7 +35,7 @@ fn vs_main(vertex: PCN_Vertex, instance: InstanceData) -> VertexOutput {
 
 	var output = VertexOutput();
 	output.position = camera.proj_view * world_position;
-	output.color = vec3(1.0); // vertex.color;
+	output.color = instance.color.rgb;
 	output.world_position = world_position.xyz;
 	output.world_normal = rotation_matrix * vertex.normal;
 	return output;

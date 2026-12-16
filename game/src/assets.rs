@@ -39,6 +39,10 @@ pub struct Assets {
 	pub mothership_mesh: MeshHandle,
 	pub mothership_bounds: ModelBounds,
 	pub mothership_instances: InstanceBufferHandle,
+	pub particle_shader: ShaderHandle,
+	pub particle_mesh: MeshHandle,
+	pub particle_instances: InstanceBufferHandle,
+	pub particle_bounds: ModelBounds,
 	pub camera_uniform: UniformBufferHandle,
 	pub camera_bind_group: BindGroupHandle,
 	pub light_uniform: UniformBufferHandle,
@@ -83,6 +87,14 @@ impl Assets {
 				.uniform("light", light_uniform),
 		);
 
+		let particle_shader = gpu_context.create_shader(
+			wesl_builder!("../assets/shaders", "particle")
+				.vertex::<PCN_Vertex>()
+				.instance::<Model_InstanceData>()
+				.uniform("camera", camera_uniform)
+				.transparent(),
+		);
+
 		let mut load_ship = |bytes: &[u8]| {
 			let (ship, ship_bounds) = load_centered_glb_model(bytes, gpu_context.device())
 				.expect("failed to load ship model");
@@ -107,6 +119,17 @@ impl Assets {
 			"../../assets/models/mothership/mothership.glb"
 		));
 
+		let (particle, particle_bounds) = load_centered_glb_model(
+			&include_bytes!("../../assets/models/particle/particle.glb")[..],
+			gpu_context.device(),
+		)
+		.expect("failed to load particle model");
+		let particle_mesh = gpu_context.register_mesh(particle);
+		let particle_instances = gpu_context.register_instance_buffer(InstanceBuffer::new(
+			vec![Transform::default().to_model_instance_data()],
+			gpu_context.device(),
+		));
+
 		let water = Water::new(gpu_context, camera_bind_group, light_bind_group);
 
 		Self {
@@ -120,6 +143,10 @@ impl Assets {
 			mothership_mesh,
 			mothership_bounds,
 			mothership_instances,
+			particle_shader,
+			particle_mesh,
+			particle_instances,
+			particle_bounds,
 			camera_bind_group,
 			camera_uniform,
 			light_bind_group,

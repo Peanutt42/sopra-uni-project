@@ -35,10 +35,13 @@ impl GamePhase {
 		ctx: &Context,
 		camera: &Camera,
 		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
 	) {
 		match &game_screen.phase {
 			Self::Placement(_) => placement::PlacementPhase::egui_render(game_screen, ctx, camera),
-			Self::Attack(_) => attack::AttackPhase::egui_render(game_screen, ctx, camera, audio),
+			Self::Attack(_) => {
+				attack::AttackPhase::egui_render(game_screen, ctx, camera, audio, hecs_world)
+			}
 		}
 	}
 

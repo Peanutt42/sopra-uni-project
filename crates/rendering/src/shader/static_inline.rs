@@ -7,7 +7,7 @@ use crate::vertex::Vertex;
 use crate::{GpuContext, ShaderReflectionError};
 use std::borrow::Cow;
 use std::cell::{Ref, RefCell};
-use wgpu::{BindGroupLayout, Device, RenderPass, RenderPipeline, TextureFormat};
+use wgpu::{BindGroupLayout, BlendState, Device, RenderPass, RenderPipeline, TextureFormat};
 
 /// precompiled WGSL, typically from `include_wesl!`
 pub type ShaderSourceDesc = Cow<'static, str>;
@@ -123,6 +123,7 @@ impl Shader {
 			instance_layout,
 			label,
 			&binding_refs,
+			None,
 			device,
 			swapchain_texture_view_format,
 		)
@@ -168,6 +169,7 @@ pub fn build_shader(
 	vertex_layout: VertexLayoutInfo,
 	instance_layout: Option<VertexLayoutInfo>,
 	bindings: Vec<(String, BindingSource)>,
+	blend: Option<BlendState>,
 	gpu_context: &GpuContext,
 ) -> Result<Shader, ShaderReflectionError> {
 	let source = ReflectedShaderSource::from_wgsl(source)?;
@@ -183,6 +185,7 @@ pub fn build_shader(
 		instance_layout.clone(),
 		label.as_deref(),
 		&binding_refs,
+		blend,
 		gpu_context.device(),
 		gpu_context.target_format(),
 	)?;

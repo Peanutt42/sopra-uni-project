@@ -20,12 +20,19 @@ pub trait InstanceData: bytemuck::Pod + bytemuck::Zeroable + PartialEq {
 pub struct Model_InstanceData {
 	pub model: [[f32; 4]; 4],
 	pub rotation: [[f32; 3]; 3],
+	pub color: [f32; 4],
 }
 impl Model_InstanceData {
 	pub fn new(model: Matrix4<f32>, rotation: Matrix3<f32>) -> Self {
 		Self {
 			model: model.into(),
 			rotation: rotation.into(),
+			color: [1.0; 4],
 		}
+	}
+
+	pub fn with_color(mut self, color: [f32; 4]) -> Self {
+		self.color = color;
+		self
 	}
 }

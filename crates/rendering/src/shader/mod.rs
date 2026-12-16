@@ -1,10 +1,11 @@
 use crate::{BindGroupHandle, GpuContext, UniformBufferHandle, depth_texture::DepthTexture};
 use std::borrow::Cow;
 use wgpu::{
-	BindGroupLayout, CompareFunction, DepthBiasState, DepthStencilState, Device, Face,
-	FragmentState, MultisampleState, PipelineCompilationOptions, PipelineLayoutDescriptor,
-	PrimitiveState, RenderPipeline, RenderPipelineDescriptor, ShaderModuleDescriptor, ShaderSource,
-	StencilState, TextureFormat, VertexBufferLayout, VertexState,
+	BindGroupLayout, BlendState, ColorTargetState, ColorWrites, CompareFunction, DepthBiasState,
+	DepthStencilState, Device, Face, FragmentState, MultisampleState, PipelineCompilationOptions,
+	PipelineLayoutDescriptor, PrimitiveState, RenderPipeline, RenderPipelineDescriptor,
+	ShaderModuleDescriptor, ShaderSource, StencilState, TextureFormat, VertexBufferLayout,
+	VertexState,
 };
 
 mod builder;
@@ -49,12 +50,14 @@ pub struct VertexLayoutInfo {
 
 /// creates a shader pipeline from WGSL that has already been reflected
 /// this is used by both static_inline and hotreload
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn create_pipeline(
 	source: &ReflectedShaderSource<'_>,
 	vertex_layout: VertexLayoutInfo,
 	instance_layout: Option<VertexLayoutInfo>,
 	label: Option<&str>,
 	bindings: &[Option<&BindGroupLayout>],
+	blend: Option<BlendState>,
 	device: &Device,
 	swapchain_texture_view_format: TextureFormat,
 ) -> Result<RenderPipeline, ShaderValidationError> {
@@ -92,7 +95,11 @@ pub(crate) fn create_pipeline(
 		fragment: Some(FragmentState {
 			module: &shader_module,
 			entry_point: Some("fs_main"),
-			targets: &[Some(swapchain_texture_view_format.into())],
+			targets: &[Some(ColorTargetState {
+				format: swapchain_texture_view_format,
+				blend,
+				write_mask: ColorWrites::ALL,
+			})],
 			compilation_options: PipelineCompilationOptions::default(),
 		}),
 		primitive: PrimitiveState {
