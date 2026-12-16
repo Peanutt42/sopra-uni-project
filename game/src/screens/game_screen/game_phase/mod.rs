@@ -51,9 +51,8 @@ impl GamePhase {
 	}
 
 	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut Ui) {
-		match &game_screen.phase {
-			Self::Placement(_) => PlacementPhase::anchored_egui_render(game_screen, ui),
-			Self::Attack(_) => AttackPhase::anchored_egui_render(game_screen, ui),
+		if let Self::Placement(_) = &game_screen.phase {
+			PlacementPhase::anchored_egui_render(game_screen, ui);
 		}
 	}
 

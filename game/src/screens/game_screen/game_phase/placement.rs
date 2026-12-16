@@ -191,6 +191,14 @@ impl PlacementPhase {
 			_ => return,
 		};
 
+		let player_counts =
+			crate::ui::placement_ship_counts(&game_screen.config, &phase.player_board);
+		egui::Area::new(egui::Id::unique("placement_player_ship_overview"))
+			.anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+			.show(ctx, |ui| {
+				crate::ui::ship_overview_ui(ui, &player_counts);
+			});
+
 		if phase.confirm_attack {
 			let mut cancel = false;
 			let mut confirm = false;
@@ -336,40 +344,8 @@ impl PlacementPhase {
 		};
 
 		let instances = ship_inventory(&game_screen.config, &phase.player_board);
-		let total_ship_count = instances.len();
-
-		let placed_count = instances.iter().filter(|instance| instance.placed).count();
-
-		let ships_to_place =
-			game_screen
-				.config
-				.ship_amounts
-				.iter()
-				.filter_map(|(&ship_type, &total_amount)| {
-					if total_amount == 0 {
-						return None;
-					}
-
-					let remaining = instances
-						.iter()
-						.filter(|instance| instance.ship_type == ship_type && !instance.placed)
-						.count();
-
-					Some((ship_type, remaining))
-				});
-
-		crate::ui::ship_counts_ui(
-			ui,
-			&format!(
-				"{}/{total_ship_count} ships still need to be placed:",
-				total_ship_count - placed_count
-			),
-			ships_to_place,
-		);
-
 		let ready = all_ships_placed(&instances);
 		if ready && !phase.confirm_attack {
-			ui.add_space(10.0);
 			let button = egui::Button::new(
 				egui::RichText::new("Start attack phase!")
 					.size(20.0)

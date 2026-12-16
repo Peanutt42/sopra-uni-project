@@ -9,3 +9,5 @@ MODIFICATIONS:
 
 ATTRIBUTION:
 "Low-poly Uss nimitz" (https://skfb.ly/pIKwZ) by SIpriv is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+NOT INCLUDED / MADE ON MY OWN -> MIT LICENSE: thumbnail.webp

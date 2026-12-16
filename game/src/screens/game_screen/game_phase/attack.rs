@@ -226,6 +226,19 @@ impl AttackPhase {
 			return;
 		};
 
+		let enemy_counts = crate::ui::remaining_ship_counts(config, &attack_phase.enemy_board);
+		let player_counts = crate::ui::remaining_ship_counts(config, &attack_phase.player_board);
+		egui::Area::new(egui::Id::unique("attack_enemy_ship_overview"))
+			.anchor(egui::Align2::LEFT_TOP, egui::vec2(20.0, 170.0))
+			.show(ctx, |ui| {
+				crate::ui::ship_overview_ui(ui, &enemy_counts);
+			});
+		egui::Area::new(egui::Id::unique("attack_player_ship_overview"))
+			.anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+			.show(ctx, |ui| {
+				crate::ui::ship_overview_ui(ui, &player_counts);
+			});
+
 		let projection = BoardProjection::new(camera, ctx.viewport_rect());
 		let layout = BoardLayout::new(attack_phase.player_board.board_size(), false);
 
@@ -353,28 +366,6 @@ impl AttackPhase {
 				);
 			}
 		}
-	}
-
-	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut egui::Ui) {
-		let GamePhase::Attack(attack_phase) = &game_screen.phase else {
-			return;
-		};
-
-		crate::ui::remaining_ships_ui(
-			ui,
-			"Your remaining ships:",
-			&game_screen.config,
-			&attack_phase.player_board,
-		);
-
-		ui.add_space(10.0);
-
-		crate::ui::remaining_ships_ui(
-			ui,
-			"Enemy's remaining ships:",
-			&game_screen.config,
-			&attack_phase.enemy_board,
-		);
 	}
 
 	#[cfg(any(feature = "debug", debug_assertions))]

@@ -89,7 +89,7 @@ impl HelpPage {
 		);
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/Board.png"),
+			include_image!("../../../assets/help_page_screenshots/Board.webp"),
 		);
 
 		ui.add_space(spacing);
@@ -97,7 +97,7 @@ impl HelpPage {
 		heading(ui, "3. Ship Placement");
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/InvalidPlacement.png"),
+			include_image!("../../../assets/help_page_screenshots/InvalidPlacement.webp"),
 		);
 		label(ui, "Place all your ships before the battle begins.");
 		label(ui, " - Ships can be placed horizontally or vertically.");
@@ -114,7 +114,7 @@ impl HelpPage {
 		heading(ui, "4. Attacking");
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/Attack.png"),
+			include_image!("../../../assets/help_page_screenshots/Attack.webp"),
 		);
 		label(ui, "Select a tile on the enemy board to attack.");
 		label(ui, " - Hit: You hit a ship and get another attack.");
@@ -126,7 +126,7 @@ impl HelpPage {
 		heading(ui, "5. Lightning Events");
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/Thunder.png"),
+			include_image!("../../../assets/help_page_screenshots/Thunder.webp"),
 		);
 		label(
 			ui,
@@ -158,7 +158,7 @@ impl HelpPage {
 		heading(ui, "7. Saving and Loading");
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/Save_and_Quit.png"),
+			include_image!("../../../assets/help_page_screenshots/Save_and_Quit.webp"),
 		);
 		label(ui, " - You can save your progress at any time.");
 		label(ui, " - Loading restores your previous game.");
@@ -168,7 +168,7 @@ impl HelpPage {
 		);
 		image(
 			ui,
-			include_image!("../../../assets/help_page_screenshots/Load_or_Delete.png"),
+			include_image!("../../../assets/help_page_screenshots/Load_or_Delete.webp"),
 		);
 
 		ui.separator();

@@ -26,7 +26,7 @@ egui = { version = "0.38.0", features = ["default_fonts", "serde"] }
 egui_extras = { version = "0.38.0", default-features = false, features = [
 	"image"
 ] }
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["webp"] }
 hecs = "0.11"
 hot-lib-reloader = "0.8.2"
 quote = "1.0"
