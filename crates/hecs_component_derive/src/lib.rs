@@ -1,7 +1,8 @@
 use proc_macro::TokenStream;
 use quote::quote;
 use syn::{
-	DeriveInput, Ident, LitStr, Token, ext::IdentExt,
+	DeriveInput, Ident, LitStr, Token,
+	ext::IdentExt,
 	parse::{Parse, ParseStream},
 	parse_macro_input,
 };
@@ -18,7 +19,10 @@ impl Parse for HecsComponentArgs {
 		while !input.is_empty() {
 			let key: Ident = input.parse()?;
 			if key != "default" {
-				return Err(syn::Error::new_spanned(key, "unknown `hecs_component` option"));
+				return Err(syn::Error::new_spanned(
+					key,
+					"unknown `hecs_component` option",
+				));
 			}
 			input.parse::<Token![=]>()?;
 			let path: LitStr = input.parse()?;

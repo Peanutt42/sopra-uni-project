@@ -211,7 +211,10 @@ impl AttackPhase {
 		let bounds = game.assets.particle_bounds.size();
 		let model_diameter = bounds.x.max(bounds.y).max(bounds.z);
 		let mut particle_instances = crate::particles::fire::instances(&game.world, model_diameter);
-		particle_instances.extend(crate::particles::fog::instances(&game.world, model_diameter));
+		particle_instances.extend(crate::particles::fog::instances(
+			&game.world,
+			model_diameter,
+		));
 		let particle_count = particle_instances.len();
 		renderer.set_instances(game.assets.particle_instances, particle_instances);
 		if particle_count > 0 {
