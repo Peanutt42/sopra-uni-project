@@ -4,7 +4,7 @@ use sphynx_logging::*;
 use sphynx_rendering::{CreateRendererError, Renderer};
 use std::sync::Arc;
 #[cfg(target_arch = "wasm32")]
-use std::sync::OnceLock;
+use std::{rc::Rc, sync::OnceLock};
 use thiserror::Error;
 #[cfg(target_arch = "wasm32")]
 use web_sys::HtmlButtonElement;
@@ -101,7 +101,7 @@ pub(crate) struct Engine<G, S> {
 	/// a web page cannot play audio on load, it needs a interaction, so defer until a button
 	/// press interaction allows us to play audio. i love web dev...
 	#[cfg(target_arch = "wasm32")]
-	audio: Arc<OnceLock<AudioManager>>,
+	audio: Rc<OnceLock<AudioManager>>,
 	#[cfg(not(target_arch = "wasm32"))]
 	audio: AudioManager,
 	last_update_time: Instant,
@@ -131,7 +131,7 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 		let audio = {
 			use wasm_bindgen::{JsCast, closure::Closure};
 
-			let audio = Arc::new(OnceLock::new());
+			let audio = Rc::new(OnceLock::new());
 			let audio_clone = audio.clone();
 			let start_audio_button = config.start_audio_button.clone();
 			let start_callback = Closure::<dyn FnMut()>::new(move || {
@@ -320,7 +320,7 @@ impl<G: 'static, S: 'static> Engine<G, S> {
 				}
 			}
 
-			unsafe { (self.game_api.egui_render)(self.game_ptr, ctx) };
+			unsafe { (self.game_api.egui_render)(self.game_ptr, ctx, audio) };
 		});
 
 		self.input.clear_frame();

@@ -12,6 +12,7 @@ use cgmath::{Deg, Point3};
 use egui::Context;
 use game_phase::GamePhase;
 use serde::{Deserialize, Serialize};
+use sphynx_audio::AudioManager;
 use sphynx_input::Input;
 use sphynx_logging::info;
 use sphynx_rendering::{Camera, Renderer};
@@ -77,6 +78,7 @@ impl GameScreen {
 	pub fn update(
 		&mut self,
 		_input: &Input,
+		audio: Option<&AudioManager>,
 		hecs_world: &mut hecs::World,
 		dt: f32,
 		_frame: u64,
@@ -107,11 +109,13 @@ impl GameScreen {
 
 		if let GamePhase::Attack(attack_phase) = &mut self.phase {
 			if let Some(result) = attack_phase.update(
+				audio,
 				#[cfg(any(feature = "debug", debug_assertions))]
 				&self.config,
 			) {
 				self.game_result = Some(result);
 			}
+
 			let target = attack_phase.consume_thunder_flash();
 			if target.0 || target.1 {
 				self.storm_flash = 1.0;
@@ -179,7 +183,12 @@ impl GameScreen {
 		);
 	}
 
-	pub fn egui_render(&mut self, ctx: &Context, camera: &Camera) -> UICommand {
+	pub fn egui_render(
+		&mut self,
+		ctx: &Context,
+		camera: &Camera,
+		audio: Option<&AudioManager>,
+	) -> UICommand {
 		let mut go_to_start = false;
 		let mut command = UICommand::None;
 		let phase_text = self.phase.get_title(self);
@@ -230,7 +239,7 @@ impl GameScreen {
 				GamePhase::anchored_egui_render(self, ui);
 			});
 
-		GamePhase::egui_render(self, ctx, camera);
+		GamePhase::egui_render(self, ctx, camera, audio);
 
 		if go_to_start {
 			self.go_to_start_screen = true;

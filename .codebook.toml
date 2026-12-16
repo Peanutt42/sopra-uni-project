@@ -118,7 +118,9 @@ extra_include_paths = ["**/*.wesl", "justfile", "**/*.nix"]
 ignore_paths = [
 	"target/**/*",
 	"dist/**/*",
+	"assets/audio/**/*",
 	"assets/fonts/**/*",
+	"assets/models/**/*",
 	".git/**/*",
 	"**/*.lock",
 	"**/*.blend",

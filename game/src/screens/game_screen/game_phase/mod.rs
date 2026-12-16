@@ -7,6 +7,7 @@ use crate::{
 };
 use egui::{Color32, Context, Ui};
 use serde::{Deserialize, Serialize};
+use sphynx_audio::AudioManager;
 use sphynx_rendering::{Camera, Renderer};
 
 pub mod attack;
@@ -29,10 +30,15 @@ impl GamePhase {
 	}
 
 	// no &mut self, as two mut borrows are not allowed and game_screen contains `self`
-	pub fn egui_render(game_screen: &mut GameScreen, ctx: &Context, camera: &Camera) {
+	pub fn egui_render(
+		game_screen: &mut GameScreen,
+		ctx: &Context,
+		camera: &Camera,
+		audio: Option<&AudioManager>,
+	) {
 		match &game_screen.phase {
 			Self::Placement(_) => placement::PlacementPhase::egui_render(game_screen, ctx, camera),
-			Self::Attack(_) => attack::AttackPhase::egui_render(game_screen, ctx, camera),
+			Self::Attack(_) => attack::AttackPhase::egui_render(game_screen, ctx, camera, audio),
 		}
 	}
 

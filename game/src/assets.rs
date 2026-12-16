@@ -13,8 +13,13 @@ use crate::{ShipType, rendering::Water};
 
 const DEFAULT_SHADER_SOURCE: &str = include_wesl!("../assets/shaders", "default");
 
-const STORM_AT_SEA_BACKGROUND_LOOP: &[u8] =
-	include_bytes!("../../assets/audio/storm_at_sea_looping.ogg");
+const BACKGROUND_LOOP: &[u8] = include_bytes!("../../assets/audio/background_loop.ogg");
+
+const THUNDER_CLAP_SOUND: &[u8] = include_bytes!("../../assets/audio/thunder_clap.ogg");
+
+const ALARM_SOUND: &[u8] = include_bytes!("../../assets/audio/alarm.ogg");
+
+const EXPLOSION_SOUND: &[u8] = include_bytes!("../../assets/audio/explosion.ogg");
 
 pub const STORM_LIGHT_POSITION: Vector3<f32> = vec3(0.0, 20.0, 0.0);
 pub const STORM_LIGHT_COLOR: Vector3<f32> = vec3(0.02, 0.05, 0.09);
@@ -123,9 +128,23 @@ impl Assets {
 		}
 	}
 
-	pub fn get_storm_at_sea_background_loop() -> LoopedDecoder<Cursor<&'static [u8]>> {
-		Decoder::new_looped(Cursor::new(STORM_AT_SEA_BACKGROUND_LOOP))
-			.expect("failed to load storm at sea background loop ogg file contents")
+	pub fn get_background_loop() -> LoopedDecoder<Cursor<&'static [u8]>> {
+		Decoder::new_looped(Cursor::new(BACKGROUND_LOOP))
+			.expect("failed to load background loop ogg file contents")
+	}
+
+	pub fn get_thunder_clap_sound() -> Decoder<Cursor<&'static [u8]>> {
+		Decoder::new(Cursor::new(THUNDER_CLAP_SOUND))
+			.expect("failed to load thunder clap ogg file contents")
+	}
+
+	pub fn get_alarm_sound() -> Decoder<Cursor<&'static [u8]>> {
+		Decoder::new(Cursor::new(ALARM_SOUND)).expect("failed to load alarm ogg file contents")
+	}
+
+	pub fn get_explosion_sound() -> Decoder<Cursor<&'static [u8]>> {
+		Decoder::new(Cursor::new(EXPLOSION_SOUND))
+			.expect("failed to load explosion ogg file contents")
 	}
 
 	pub fn get_model_bounds_for_ship_type(&self, ship_type: ShipType) -> &ModelBounds {
