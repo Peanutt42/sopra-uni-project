@@ -34,13 +34,16 @@ pub fn transform_for(
 	bounds: &ModelBounds,
 ) -> Transform {
 	let size = bounds.size();
-	let width_scale = SHIP_WIDTH_FILL * CELL_SIZE / size.x.max(f32::EPSILON);
-	let length_scale = cell_count as f32 * CELL_SIZE / size.z.max(f32::EPSILON);
+	let target_width = SHIP_WIDTH_FILL * CELL_SIZE;
+	let target_length = cell_count as f32 * CELL_SIZE;
+
+	let scale =
+		(target_width / size.x.max(f32::EPSILON)).min(target_length / size.z.max(f32::EPSILON));
 
 	Transform::new(
 		center,
 		Quaternion::from_axis_angle(Vector3::new(0.0, 1.0, 0.0), orientation_yaw(orientation)),
-		Vector3::new(width_scale, width_scale, length_scale),
+		Vector3::new(scale, scale, scale),
 	)
 }
 

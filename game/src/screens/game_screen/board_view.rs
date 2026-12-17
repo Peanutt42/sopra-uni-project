@@ -117,7 +117,7 @@ pub fn draw(
 				Color32::TRANSPARENT
 			}
 		},
-		Stroke::new(1.0, Color32::WHITE),
+		Stroke::new(1.0, Color32::from_white_alpha(180)),
 	);
 	draw_board_label(&painter, projection, layout, BoardSide::Player, "Player");
 
@@ -129,9 +129,9 @@ pub fn draw(
 			BoardSide::Enemy,
 			|_, _| Color32::TRANSPARENT,
 			if state.can_attack {
-				Stroke::new(1.0, Color32::WHITE)
+				Stroke::new(1.0, Color32::from_white_alpha(180))
 			} else {
-				Stroke::new(0.75, Color32::from_gray(210))
+				Stroke::new(0.75, Color32::from_white_alpha(110))
 			},
 		);
 		draw_board_label(&painter, projection, layout, BoardSide::Enemy, "Enemy");

@@ -66,7 +66,6 @@ impl PlacementPhase {
 		}
 	}
 	pub fn render(&self, game_screen: &GameScreen, renderer: &mut Renderer, game: &Game) {
-		let bounds = game.assets.ship_bounds;
 		let layout = BoardLayout::new(self.player_board.board_size(), true);
 		let instances = ship_inventory(&game_screen.config, &self.player_board);
 		let hidden_instance = match (&self.drag_state, &self.preview) {
@@ -79,12 +78,33 @@ impl PlacementPhase {
 			None
 		};
 
-		let mut ship_transforms: Vec<Transform> = Vec::new();
+		let mut explorer_ship_transforms: Vec<Transform> = Vec::new();
+		let mut cruiser_ship_transforms: Vec<Transform> = Vec::new();
+		let mut mothership_transforms: Vec<Transform> = Vec::new();
+
+		let mut add_instance_transform_for_ship_type =
+			|ship_type: ShipType, transform: Transform| match ship_type {
+				ShipType::Explorer => explorer_ship_transforms.push(transform),
+				ShipType::Cruiser | ShipType::CustomLength(_) => {
+					cruiser_ship_transforms.push(transform)
+				}
+				ShipType::Mothership => mothership_transforms.push(transform),
+			};
+
 		for (index, ship) in self.player_board.ships().iter().enumerate() {
 			if Some(index) == hidden_ship {
 				continue;
 			}
-			ship_transforms.push(ship_transform(ship, BoardSide::Player, &layout, &bounds));
+			let ship_type = ship.ship_type();
+			add_instance_transform_for_ship_type(
+				ship_type,
+				ship_transform(
+					ship,
+					BoardSide::Player,
+					&layout,
+					game.assets.get_model_bounds_for_ship_type(ship_type),
+				),
+			);
 		}
 
 		let unplaced = instances.iter().filter(|instance| !instance.placed);
@@ -93,12 +113,16 @@ impl PlacementPhase {
 			if Some(instance.id) == hidden_instance {
 				continue;
 			}
-			ship_transforms.push(transform_for(
-				layout.tray_slot(instances.len(), instance.id),
-				instance.ship_type.cell_count(),
-				Orientation::Normal,
-				&bounds,
-			));
+			add_instance_transform_for_ship_type(
+				instance.ship_type,
+				transform_for(
+					layout.tray_slot(instances.len(), instance.id),
+					instance.ship_type.cell_count(),
+					Orientation::Normal,
+					game.assets
+						.get_model_bounds_for_ship_type(instance.ship_type),
+				),
+			);
 		}
 
 		if let Some(preview) = &self.preview {
@@ -107,36 +131,57 @@ impl PlacementPhase {
 				.occupied_cells(preview.start, preview.orientation);
 			let cells_len = cells.len();
 
-			ship_transforms.push(transform_for(
-				cells_center(&layout, BoardSide::Player, cells),
-				cells_len,
-				preview.orientation,
-				&bounds,
-			));
+			add_instance_transform_for_ship_type(
+				preview.ship_type,
+				transform_for(
+					cells_center(&layout, BoardSide::Player, cells),
+					cells_len,
+					preview.orientation,
+					game.assets
+						.get_model_bounds_for_ship_type(preview.ship_type),
+				),
+			);
 		}
 
-		let scene = game.assets;
 		renderer.set_instances(
-			scene.ship_instances,
-			ship_transforms
+			game.assets.explorer_ship_instances,
+			explorer_ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+		renderer.set_instances(
+			game.assets.cruiser_ship_instances,
+			cruiser_ship_transforms
+				.iter()
+				.map(Transform::to_model_instance_data)
+				.collect(),
+		);
+		renderer.set_instances(
+			game.assets.mothership_instances,
+			mothership_transforms
 				.iter()
 				.map(Transform::to_model_instance_data)
 				.collect(),
 		);
 
 		renderer.submit_draw(
-			DrawCommand::new(scene.default_shader, game.assets.ship_mesh)
-				.with_instances(scene.ship_instances)
-				.with_named_bind_group("camera", scene.camera_bind_group)
-				.with_named_bind_group("light", scene.light_bind_group),
+			DrawCommand::new(game.assets.default_shader, game.assets.explorer_ship_mesh)
+				.with_instances(game.assets.explorer_ship_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
 		);
-
-		renderer.gpu_context_mut().set_uniform_fields(
-			scene.light_uniform,
-			&[
-				("position", [0.0, 20.0, 0.0].into()),
-				("color", [0.05, 0.38, 0.5].into()),
-			],
+		renderer.submit_draw(
+			DrawCommand::new(game.assets.default_shader, game.assets.cruiser_ship_mesh)
+				.with_instances(game.assets.cruiser_ship_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
+		);
+		renderer.submit_draw(
+			DrawCommand::new(game.assets.default_shader, game.assets.mothership_mesh)
+				.with_instances(game.assets.mothership_instances)
+				.with_named_bind_group("camera", game.assets.camera_bind_group)
+				.with_named_bind_group("light", game.assets.light_bind_group),
 		);
 	}
 
@@ -145,6 +190,14 @@ impl PlacementPhase {
 			GamePhase::Placement(placement_phase) => placement_phase,
 			_ => return,
 		};
+
+		let player_counts =
+			crate::ui::placement_ship_counts(&game_screen.config, &phase.player_board);
+		egui::Area::new(egui::Id::unique("placement_player_ship_overview"))
+			.anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-20.0, -20.0))
+			.show(ctx, |ui| {
+				crate::ui::ship_overview_ui(ui, &player_counts);
+			});
 
 		if phase.confirm_attack {
 			let mut cancel = false;
@@ -291,40 +344,8 @@ impl PlacementPhase {
 		};
 
 		let instances = ship_inventory(&game_screen.config, &phase.player_board);
-		let total_ship_count = instances.len();
-
-		let placed_count = instances.iter().filter(|instance| instance.placed).count();
-
-		let ships_to_place =
-			game_screen
-				.config
-				.ship_amounts
-				.iter()
-				.filter_map(|(&ship_type, &total_amount)| {
-					if total_amount == 0 {
-						return None;
-					}
-
-					let remaining = instances
-						.iter()
-						.filter(|instance| instance.ship_type == ship_type && !instance.placed)
-						.count();
-
-					Some((ship_type, remaining))
-				});
-
-		crate::ui::ship_counts_ui(
-			ui,
-			&format!(
-				"{}/{total_ship_count} ships still need to be placed:",
-				total_ship_count - placed_count
-			),
-			ships_to_place,
-		);
-
 		let ready = all_ships_placed(&instances);
 		if ready && !phase.confirm_attack {
-			ui.add_space(10.0);
 			let button = egui::Button::new(
 				egui::RichText::new("Start attack phase!")
 					.size(20.0)

@@ -29,30 +29,36 @@ pub fn entity_inspector(
 		.resizable(true)
 		.default_size(vec2(600.0, 500.0))
 		.show(ctx, |ui| {
+			ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);
+			ui.style_mut().drag_value_text_style = egui::TextStyle::Monospace;
+
 			ui.horizontal(|ui| {
-				ui.heading(RichText::new("Entities").monospace());
 				ui.label(
-					RichText::new(format!("({})", world.len()))
-						.weak()
+					RichText::new("Entities")
+						.size(
+							ui.style()
+								.text_styles
+								.get(&TextStyle::Heading)
+								.map(|s| s.size)
+								.unwrap_or(26.0),
+						)
 						.monospace(),
 				);
+				ui.label(RichText::new(format!("({})", world.len())).weak());
 			});
 			ui.add_space(4.0);
 
 			ui.horizontal(|ui| {
-				ui.label(RichText::new("Filter:").monospace());
+				ui.label("Filter:");
 				ui.add(
 					TextEdit::singleline(&mut state.filter)
-						.hint_text(RichText::new("Search entities...").monospace())
+						.hint_text("Search entities...")
 						.desired_width(ui.available_width())
 						.font(TextStyle::Monospace),
 				);
 			});
 			if !state.filter.is_empty() {
-				if ui
-					.small_button(RichText::new("Clear").monospace())
-					.clicked()
-				{
+				if ui.small_button("Clear").clicked() {
 					state.filter.clear();
 				}
 				ui.add_space(4.0);
@@ -104,11 +110,8 @@ fn entity_list(ui: &mut Ui, rows: &[Entity], state: &mut InspectorState) {
 				if ui
 					.add_sized(
 						Vec2::new(ui.available_width(), row_height),
-						Button::selectable(selected, Atoms::default()).left_text(
-							RichText::new(label)
-								.monospace()
-								.atom_align(Align2::LEFT_CENTER),
-						),
+						Button::selectable(selected, Atoms::default())
+							.left_text(RichText::new(label).atom_align(Align2::LEFT_CENTER)),
 					)
 					.clicked()
 				{
@@ -129,11 +132,7 @@ fn component_panel(
 	let Some(entity) = state.selected else {
 		ui.vertical_centered(|ui| {
 			ui.add_space(60.0);
-			ui.label(
-				RichText::new("Select an entity to inspect")
-					.weak()
-					.monospace(),
-			);
+			ui.label(RichText::new("Select an entity to inspect").weak());
 		});
 		return;
 	};
@@ -143,19 +142,24 @@ fn component_panel(
 		state.add_component_filter.clear();
 		ui.vertical_centered(|ui| {
 			ui.add_space(60.0);
-			ui.label(RichText::new("Entity no longer exists").weak().monospace());
+			ui.label(RichText::new("Entity no longer exists").weak());
 		});
 		return;
 	}
 
 	let mut remove_entity = false;
 	ui.horizontal(|ui| {
-		ui.heading(RichText::new(format!("{entity:?}")).strong().monospace());
+		ui.label(
+			RichText::new(format!("{entity:?}")).strong().size(
+				ui.style()
+					.text_styles
+					.get(&TextStyle::Heading)
+					.map(|s| s.size)
+					.unwrap_or(26.0),
+			),
+		);
 		ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-			if ui
-				.button(RichText::new("Remove Entity").strong().monospace())
-				.clicked()
-			{
+			if ui.button(RichText::new("Remove Entity").strong()).clicked() {
 				remove_entity = true;
 			}
 
@@ -193,7 +197,7 @@ fn component_panel(
 			if world.entity(entity).map_or(true, |e| e.is_empty()) {
 				ui.vertical_centered(|ui| {
 					ui.add_space(40.0);
-					ui.label(RichText::new("No components").weak().monospace());
+					ui.label(RichText::new("No components").weak());
 				});
 			}
 		});
@@ -206,7 +210,7 @@ fn add_component_dropdown(
 	component_types: &[&'static ComponentType],
 	state: &mut InspectorState,
 ) {
-	let button = Button::new(RichText::new("+ Add Component").strong().monospace());
+	let button = Button::new(RichText::new("+ Add Component").strong());
 	let resp = ui.add(button);
 	let popup_id = Popup::default_response_id(&resp);
 	if resp.clicked() {
@@ -241,17 +245,14 @@ fn add_component_dropdown(
 						continue;
 					}
 					available += 1;
-					if ui
-						.selectable_label(false, RichText::new(name).monospace())
-						.clicked()
-					{
+					if ui.selectable_label(false, name).clicked() {
 						(component_type.insert_default)(world, entity);
 						Popup::close_id(ui.ctx(), popup_id);
 						state.add_component_filter.clear();
 					}
 				}
 				if available == 0 {
-					ui.label(RichText::new("No components available").weak().monospace());
+					ui.label(RichText::new("No components available").weak());
 				}
 			});
 		});
@@ -308,9 +309,9 @@ impl<'a> ComponentUi<'a> {
 		let ui = self.content_ui();
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
-			ui.label(RichText::new(field_name).strong().monospace());
+			ui.label(RichText::new(field_name).strong());
 			if pending_field.is_some() {
-				ui.label(RichText::new(type_name).weak().monospace());
+				ui.label(RichText::new(type_name).weak());
 			}
 		});
 		self.depth += 1;
@@ -346,9 +347,7 @@ impl VisitorMut for ComponentUi<'_> {
 					ui.add_sized(
 						[ui.available_width(), ui.spacing().interact_size.y],
 						Button::new((
-							RichText::new(format!("{marker} {name}"))
-								.strong()
-								.monospace(),
+							RichText::new(format!("{marker} {name}")).strong(),
 							egui::Atom::grow(),
 						))
 						.frame(false),
@@ -356,8 +355,8 @@ impl VisitorMut for ComponentUi<'_> {
 					.clicked()
 				},
 				|ui| {
-					ui.small_button(RichText::new("x").monospace())
-						.on_hover_text(RichText::new("Remove component").monospace())
+					ui.small_button("x")
+						.on_hover_text("Remove component")
 						.clicked()
 				},
 			)
@@ -438,7 +437,7 @@ impl VisitorMut for ComponentUi<'_> {
 		ui.horizontal(|ui| {
 			ui.add_space(indent);
 			if let Some(field) = field {
-				ui.label(RichText::new(format!("{field}:")).strong().monospace());
+				ui.label(RichText::new(format!("{field}:")).strong());
 			}
 
 			match value {
@@ -486,7 +485,7 @@ impl VisitorMut for ComponentUi<'_> {
 					let _ = ui.add(DragValue::new(value).speed(0.001));
 				}
 				ValueMut::Str(value) => {
-					let _ = ui.label(RichText::new(value.to_string()).strong().monospace());
+					let _ = ui.label(RichText::new(value.to_string()).strong());
 				}
 				ValueMut::String(value) => {
 					let _ = ui.add(
@@ -498,14 +497,11 @@ impl VisitorMut for ComponentUi<'_> {
 				ValueMut::Enum(mut value) => {
 					let variants = value.variants;
 					ComboBox::from_id_salt(ui.next_auto_id())
-						.selected_text(RichText::new(variants[value.selected]).monospace())
+						.selected_text(variants[value.selected])
 						.show_ui(ui, |ui| {
 							for (index, variant) in variants.iter().enumerate() {
 								if ui
-									.selectable_label(
-										index == value.selected,
-										RichText::new(*variant).monospace(),
-									)
+									.selectable_label(index == value.selected, *variant)
 									.clicked()
 								{
 									value.set(index);

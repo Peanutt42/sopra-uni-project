@@ -1,0 +1,11 @@
+FILE: alarm.ogg
+
+SOURCE: https://pixabay.com/sound-effects/film-special-effects-greece-eas-alarm-greece-451404/
+
+LICENSE: Pixabay Content License: https://pixabay.com/service/license-summary/
+
+ATTRIBUTION: Sound Effect by <a href="https://pixabay.com/users/jeremayjimenez-28887262/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=451404">Jeremay Jimenez</a> from <a href="https://pixabay.com//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=451404">Pixabay</a>
+
+MODIFICATIONS:
+- removed all but the first alarm
+- converted .mp3 -> .ogg using audacity

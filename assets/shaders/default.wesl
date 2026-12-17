@@ -35,7 +35,7 @@ fn vs_main(vertex: PCN_Vertex, instance: InstanceData) -> VertexOutput {
 
 	var output = VertexOutput();
 	output.position = camera.proj_view * world_position;
-	output.color = vertex.color;
+	output.color = instance.color.rgb;
 	output.world_position = world_position.xyz;
 	output.world_normal = rotation_matrix * vertex.normal;
 	return output;
@@ -44,8 +44,8 @@ fn vs_main(vertex: PCN_Vertex, instance: InstanceData) -> VertexOutput {
 @fragment
 fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 	// TODO: add material system
-	let metallic = 0.4; //0.8;
-	let roughness = 0.25; //0.2;
+	let metallic = 0.1; //0.8;
+	let roughness = 0.65; //0.2;
 
 	// calculate reflectance at normal incidence. if dia-electric (like plastic) use f0
 	// of 0.04 and if it's a metal, use the albedo color as F0 (metallic workflow)
@@ -65,7 +65,7 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 
 	// ambient lighting (note that the next IBL tutorial will replace
 	// this ambient lighting with environment lighting).
-	let ambient = vec3<f32>(0.03) * input.color;
+	let ambient = vec3<f32>(0.08) * input.color;
 
 	var color = ambient + lo;
 

@@ -49,14 +49,18 @@ pub unsafe fn sphynx_engine_game_render(game: *const Game, renderer: &mut Render
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
-pub unsafe fn sphynx_engine_game_egui_render(game: *mut Game, ctx: &egui::Context) {
+pub unsafe fn sphynx_engine_game_egui_render(
+	game: *mut Game,
+	ctx: &egui::Context,
+	audio: Option<&AudioManager>,
+) {
 	if game.is_null() {
 		return;
 	}
 
 	let game = unsafe { &mut *game };
 
-	crate::game_egui_render(game, ctx);
+	crate::game_egui_render(game, ctx, audio);
 }
 
 #[cfg_attr(feature = "hot-reload", unsafe(no_mangle))]
@@ -107,6 +111,9 @@ pub unsafe fn sphynx_engine_game_serialize(game: *const Game) -> SerializedGame 
 			serialized_help_page,
 			assets: game.assets,
 			background_loop_started: game.background_loop_start.is_some(),
+			#[cfg(any(debug_assertions, feature = "debug"))]
+			particles_paused: game.particles_paused,
+			fog: game.fog.clone(),
 		},
 		Err(err) => {
 			panic!("[GAME] failed to serialize world before reload: {err}");
@@ -169,6 +176,9 @@ pub fn sphynx_engine_game_deserialize(
 		} else {
 			None
 		},
+		#[cfg(any(debug_assertions, feature = "debug"))]
+		particles_paused: serialized_game.particles_paused,
+		fog: serialized_game.fog,
 	};
 
 	Box::into_raw(Box::new(game))

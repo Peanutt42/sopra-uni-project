@@ -1,6 +1,7 @@
 dictionaries = ["en_us", "en_gb", "de"]
 words = [
 	"BRDF",
+	"CALMDOWN",
 	"CLICKUPER",
 	"CLICOLOR",
 	"ECS",
@@ -10,6 +11,7 @@ words = [
 	"JETBRAINSMONO",
 	"MOTHERSHIP",
 	"NONINFRINGEMENT",
+	"OFL",
 	"Peanutt",
 	"Pixabay",
 	"Sint",
@@ -31,6 +33,7 @@ words = [
 	"cranelift",
 	"datatypes",
 	"debouncer",
+	"despawn",
 	"direnv",
 	"dirsfirst",
 	"egui",
@@ -87,6 +90,7 @@ words = [
 	"serde",
 	"shader",
 	"shaders",
+	"smoothstep",
 	"srgb",
 	"stdenv",
 	"sublicense",
@@ -117,7 +121,9 @@ extra_include_paths = ["**/*.wesl", "justfile", "**/*.nix"]
 ignore_paths = [
 	"target/**/*",
 	"dist/**/*",
+	"assets/audio/**/*",
 	"assets/fonts/**/*",
+	"assets/models/**/*",
 	".git/**/*",
 	"**/*.lock",
 	"**/*.blend",

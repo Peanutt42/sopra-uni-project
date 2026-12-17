@@ -7,6 +7,7 @@ use crate::{
 };
 use egui::{Color32, Context, Ui};
 use serde::{Deserialize, Serialize};
+use sphynx_audio::AudioManager;
 use sphynx_rendering::{Camera, Renderer};
 
 pub mod attack;
@@ -29,10 +30,18 @@ impl GamePhase {
 	}
 
 	// no &mut self, as two mut borrows are not allowed and game_screen contains `self`
-	pub fn egui_render(game_screen: &mut GameScreen, ctx: &Context, camera: &Camera) {
+	pub fn egui_render(
+		game_screen: &mut GameScreen,
+		ctx: &Context,
+		camera: &Camera,
+		audio: Option<&AudioManager>,
+		hecs_world: &mut hecs::World,
+	) {
 		match &game_screen.phase {
 			Self::Placement(_) => placement::PlacementPhase::egui_render(game_screen, ctx, camera),
-			Self::Attack(_) => attack::AttackPhase::egui_render(game_screen, ctx, camera),
+			Self::Attack(_) => {
+				attack::AttackPhase::egui_render(game_screen, ctx, camera, audio, hecs_world)
+			}
 		}
 	}
 
@@ -45,9 +54,8 @@ impl GamePhase {
 	}
 
 	pub fn anchored_egui_render(game_screen: &mut GameScreen, ui: &mut Ui) {
-		match &game_screen.phase {
-			Self::Placement(_) => PlacementPhase::anchored_egui_render(game_screen, ui),
-			Self::Attack(_) => AttackPhase::anchored_egui_render(game_screen, ui),
+		if let Self::Placement(_) = &game_screen.phase {
+			PlacementPhase::anchored_egui_render(game_screen, ui);
 		}
 	}
 

@@ -16,6 +16,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sphynx_audio = { workspace = true }
 sphynx_hecs_component = { workspace = true }
+sphynx_hecs_component_derive = { workspace = true }
 sphynx_input = { workspace = true }
 sphynx_logging = { workspace = true }
 sphynx_rendering = { workspace = true }

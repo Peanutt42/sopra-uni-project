@@ -6,6 +6,7 @@ use crate::{
 };
 #[cfg(not(all(feature = "hot-reload", not(target_arch = "wasm32"))))]
 use std::borrow::Cow;
+use wgpu::{BlendComponent, BlendFactor, BlendOperation, BlendState};
 
 /// unified builder for creating shaders
 ///
@@ -17,6 +18,7 @@ pub struct ShaderBuilder {
 	vertex_layout: VertexLayoutInfo,
 	instance_layout: Option<VertexLayoutInfo>,
 	bindings: Vec<(String, BindingSource)>,
+	blend: Option<BlendState>,
 }
 
 impl ShaderBuilder {
@@ -28,6 +30,7 @@ impl ShaderBuilder {
 			vertex_layout: crate::PCN_Vertex::desc_with_names(),
 			instance_layout: None,
 			bindings: Vec::new(),
+			blend: None,
 		}
 	}
 
@@ -40,6 +43,7 @@ impl ShaderBuilder {
 			vertex_layout: crate::PCN_Vertex::desc_with_names(),
 			instance_layout: None,
 			bindings: Vec::new(),
+			blend: None,
 		}
 	}
 
@@ -58,6 +62,23 @@ impl ShaderBuilder {
 	/// adds an instance buffer layout
 	pub fn instance<I: InstanceData>(mut self) -> Self {
 		self.instance_layout = Some(I::desc_with_names());
+		self
+	}
+
+	/// enables standard alpha blending for this pipeline
+	pub fn transparent(mut self) -> Self {
+		self.blend = Some(BlendState {
+			color: BlendComponent {
+				src_factor: BlendFactor::SrcAlpha,
+				dst_factor: BlendFactor::OneMinusSrcAlpha,
+				operation: BlendOperation::Add,
+			},
+			alpha: BlendComponent {
+				src_factor: BlendFactor::One,
+				dst_factor: BlendFactor::OneMinusSrcAlpha,
+				operation: BlendOperation::Add,
+			},
+		});
 		self
 	}
 
@@ -96,6 +117,7 @@ impl ShaderBuilder {
 			vertex_layout,
 			instance_layout,
 			bindings,
+			blend,
 		} = self;
 
 		#[cfg(not(all(feature = "hot-reload", not(target_arch = "wasm32"))))]
@@ -106,6 +128,7 @@ impl ShaderBuilder {
 				vertex_layout,
 				instance_layout,
 				bindings,
+				blend,
 				gpu_context,
 			)
 		}
@@ -117,6 +140,7 @@ impl ShaderBuilder {
 				vertex_layout,
 				instance_layout,
 				bindings,
+				blend,
 				gpu_context,
 			)
 		}

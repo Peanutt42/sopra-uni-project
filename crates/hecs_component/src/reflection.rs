@@ -262,3 +262,22 @@ impl<T: Reflect, const N: usize> Reflect for [T; N] {
 		v.end_seq(std::any::type_name::<Self>());
 	}
 }
+
+impl<S: Reflect> Reflect for cgmath::Vector3<S> {
+	fn accept(&self, v: &mut dyn Visitor) {
+		let type_name = self.type_name();
+		v.begin_tuple(type_name, 3);
+		self.x.accept(v);
+		self.y.accept(v);
+		self.z.accept(v);
+		v.end_tuple(type_name);
+	}
+	fn accept_mut(&mut self, v: &mut dyn VisitorMut) {
+		let type_name = self.type_name();
+		v.begin_tuple(type_name, 3);
+		self.x.accept_mut(v);
+		self.y.accept_mut(v);
+		self.z.accept_mut(v);
+		v.end_tuple(type_name);
+	}
+}

@@ -5,6 +5,7 @@ use rand::{
 	distr::{Distribution, StandardUniform},
 };
 use serde::{Deserialize, Serialize};
+use sphynx_hecs_component::Reflect;
 
 pub const CELL_SIZE: f32 = 2.0;
 pub const BOARD_Y: f32 = -1.0;
@@ -15,8 +16,9 @@ pub const TRAY_SLOT_WIDTH: f32 = CELL_SIZE * 3.5;
 pub const TRAY_ROW_DEPTH: f32 = CELL_SIZE;
 pub const TRAY_GAP: f32 = 2.5;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Reflect)]
 pub enum BoardSide {
+	#[default]
 	Player,
 	Enemy,
 }

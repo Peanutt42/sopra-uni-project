@@ -1,0 +1,13 @@
+SOURCE:
+https://sketchfab.com/3d-models/uss-skipjack-ssn-585-submarine-3ae5288249a048878d1bb8fc77ddff2b#download
+
+MODIFICATIONS:
+- decimated areas with high amount of vertices where detail was not needed
+- recalculated normals
+- compressed using https://convert3d.org/app/compress
+- re-exported .glb to .glb using blender to remove quantization and compression not supported by model loading library
+
+ATTRIBUTION:
+"USS SKIPJACK SSN-585 SUBMARINE" (https://skfb.ly/pspIY) by Muhamad Mirza Arrafi is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+
+NOT INCLUDED / MADE ON MY OWN -> MIT LICENSE: thumbnail.webp

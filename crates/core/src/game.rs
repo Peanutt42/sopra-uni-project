@@ -17,7 +17,7 @@ pub struct GameApi<Game, SerializedGame> {
 		frame: u64,
 	) -> bool,
 	pub render: unsafe fn(game: *const Game, renderer: &mut Renderer),
-	pub egui_render: unsafe fn(game: *mut Game, ctx: &egui::Context),
+	pub egui_render: unsafe fn(game: *mut Game, ctx: &egui::Context, audio: Option<&AudioManager>),
 	pub debug_egui_render: unsafe fn(game: *mut Game, ui: &mut egui::Ui),
 	pub serialize: unsafe fn(game: *const Game) -> SerializedGame,
 	pub deserialize: fn(serialized_game: SerializedGame, gpu_context: &mut GpuContext) -> *mut Game,

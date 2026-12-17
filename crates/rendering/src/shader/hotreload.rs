@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
-use wgpu::{BindGroupLayout, Device, RenderPass, RenderPipeline, TextureFormat};
+use wgpu::{BindGroupLayout, BlendState, Device, RenderPass, RenderPipeline, TextureFormat};
 
 /// WESL module loaded from disk at runtime. enables hot-reload in debug builds
 pub struct ShaderSourceDesc {
@@ -53,6 +53,7 @@ pub struct Shader {
 	vertex_layout: VertexLayoutInfo,
 	instance_layout: Option<VertexLayoutInfo>,
 	bindings: Vec<Option<BindGroupLayout>>,
+	blend: Option<BlendState>,
 	label: Option<String>,
 	swapchain_texture_view_format: TextureFormat,
 	device: Device,
@@ -73,6 +74,7 @@ impl Shader {
 		vertex_layout: VertexLayoutInfo,
 		instance_layout: Option<VertexLayoutInfo>,
 		bindings: Vec<Option<BindGroupLayout>>,
+		blend: Option<BlendState>,
 		label: Option<String>,
 		device: &Device,
 		swapchain_texture_view_format: TextureFormat,
@@ -88,6 +90,7 @@ impl Shader {
 			instance_layout.clone(),
 			label_str,
 			&binding_refs,
+			blend,
 			device,
 			swapchain_texture_view_format,
 		)?;
@@ -111,6 +114,7 @@ impl Shader {
 			package_dirs: package_dirs.into_iter().collect(),
 			label,
 			bindings,
+			blend,
 			swapchain_texture_view_format,
 			device: device.clone(),
 			render_pipeline: RefCell::new(pipeline),
@@ -213,6 +217,7 @@ impl Shader {
 							self.instance_layout.clone(),
 							self.label.as_deref(),
 							&bindings,
+							self.blend,
 							&self.device,
 							self.swapchain_texture_view_format,
 						)?;
@@ -254,6 +259,7 @@ pub fn build_shader(
 	vertex_layout: VertexLayoutInfo,
 	instance_layout: Option<VertexLayoutInfo>,
 	bindings: Vec<(String, BindingSource)>,
+	blend: Option<BlendState>,
 	gpu_context: &GpuContext,
 ) -> Result<Shader, ShaderReflectionError> {
 	let dir = &source.dir;
@@ -276,6 +282,7 @@ pub fn build_shader(
 		vertex_layout,
 		instance_layout,
 		resolved_bindings,
+		blend,
 		label,
 		gpu_context.device(),
 		gpu_context.target_format(),

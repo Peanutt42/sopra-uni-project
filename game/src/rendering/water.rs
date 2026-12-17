@@ -18,7 +18,7 @@ pub struct Water {
 }
 impl Water {
 	const SIZE: f32 = 100.0;
-	const LEVEL: f32 = -1.0;
+	const LEVEL: f32 = -1.5;
 	const SUBDIVISIONS: u32 = 32;
 
 	pub fn new(

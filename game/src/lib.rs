@@ -33,6 +33,8 @@ pub use config::{
 	WSServerConfig,
 };
 
+mod particles;
+
 mod game_save;
 use game_save::{
 	GameSaveFormat, GameSaveName, collect_game_saves, delete_game_save, read_game_save,
@@ -66,6 +68,9 @@ pub struct Game {
 	pub world: hecs::World,
 	pub assets: Assets,
 	pub background_loop_start: Option<Instant>,
+	#[cfg(any(debug_assertions, feature = "debug"))]
+	pub particles_paused: bool,
+	pub fog: particles::fog::FogState,
 }
 
 /// represents the serialized game state needed when hot-reloading (different from the actual game
@@ -77,6 +82,9 @@ pub struct SerializedGame {
 	pub serialized_help_page: serde_json::Value,
 	pub assets: Assets,
 	pub background_loop_started: bool,
+	#[cfg(any(debug_assertions, feature = "debug"))]
+	pub particles_paused: bool,
+	pub fog: particles::fog::FogState,
 }
 
 pub fn game_create(gpu_context: &mut GpuContext) -> Game {
@@ -92,6 +100,9 @@ pub fn game_create(gpu_context: &mut GpuContext) -> Game {
 		help_page: HelpPage::default(),
 		assets,
 		background_loop_start: None,
+		#[cfg(any(debug_assertions, feature = "debug"))]
+		particles_paused: false,
+		fog: particles::fog::FogState::default(),
 	}
 }
 
@@ -105,12 +116,21 @@ pub fn game_update(
 ) -> bool {
 	game.assets.water.update(dt);
 
+	#[cfg(any(debug_assertions, feature = "debug"))]
+	let particles_paused = game.particles_paused;
+	#[cfg(not(any(debug_assertions, feature = "debug")))]
+	let particles_paused = false;
+
+	if !particles_paused {
+		particles::fire::update(&mut game.world, dt);
+	}
+
 	if let Some(audio) = audio {
 		let background_loop_player = audio.get_background_loop_player();
 
 		if background_loop_player.empty() {
 			background_loop_player.set_volume(0.0); // gets increased later
-			background_loop_player.append(Assets::get_storm_at_sea_background_loop());
+			background_loop_player.append(Assets::get_background_loop());
 
 			game.background_loop_start = Some(Instant::now());
 		} else {
@@ -118,23 +138,41 @@ pub fn game_update(
 				.background_loop_start
 				.map(|s| s.elapsed())
 				.unwrap_or(Duration::ZERO);
-			// takes 2 seconds to reach full volume
-			let background_volume = background_play_time
-				.min(Duration::from_secs(2))
-				.as_secs_f32()
-				/ 2.0;
+			// takes 2 seconds to reach 75% volume
+			let background_volume = 0.75
+				* (background_play_time
+					.min(Duration::from_secs(2))
+					.as_secs_f32()
+					/ 2.0);
 
 			background_loop_player.set_volume(background_volume);
 		}
 	}
 
 	let mut continue_running = true;
-	if let Some(new_screen) =
-		game.screen
-			.update(&mut continue_running, input, &mut game.world, dt, frame)
-	{
+	if let Some(new_screen) = game.screen.update(
+		&mut continue_running,
+		input,
+		audio,
+		&mut game.world,
+		dt,
+		frame,
+	) {
 		game.screen = new_screen;
 	}
+
+	let screen = &game.screen;
+	if !particles_paused && let Some(board_size) = screen.board_size() {
+		let layout = crate::board_layout::BoardLayout::new(board_size, false);
+		particles::fog::update(
+			&mut game.world,
+			dt,
+			&layout,
+			|side, cell| screen.is_cell_hidden(side, cell),
+			&mut game.fog,
+		);
+	}
+
 	continue_running
 }
 
@@ -161,12 +199,15 @@ pub fn game_render(game: &Game, renderer: &mut Renderer) {
 	renderer.submit_draw(game.assets.water.draw_command());
 }
 
-pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
+pub fn game_egui_render(game: &mut Game, ctx: &egui::Context, audio: Option<&AudioManager>) {
 	let viewport = ctx.viewport_rect();
 	let aspect = Camera::get_aspect(viewport.width(), viewport.height());
 	let camera = game.screen.get_camera(aspect);
 
-	match game.screen.egui_render(ctx, &camera) {
+	match game
+		.screen
+		.egui_render(ctx, &camera, audio, &mut game.world)
+	{
 		UICommand::None => {}
 		UICommand::OpenHelpPage => game.help_page.open(),
 	}
@@ -176,5 +217,9 @@ pub fn game_egui_render(game: &mut Game, ctx: &egui::Context) {
 
 #[cfg(any(feature = "debug", debug_assertions))]
 pub fn game_debug_egui_render(game: &mut Game, ui: &mut egui::Ui) {
+	ui.checkbox(
+		&mut game.particles_paused,
+		egui::RichText::new("Pause particle simulation").monospace(),
+	);
 	game.screen.debug_egui_render(ui);
 }

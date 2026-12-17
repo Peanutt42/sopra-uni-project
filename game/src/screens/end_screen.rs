@@ -80,7 +80,9 @@ impl EndScreen {
 	}
 
 	pub fn render(&self, renderer: &mut Renderer, game: &crate::Game) {
-		renderer.set_instances(game.assets.ship_instances, Vec::new());
+		renderer.set_instances(game.assets.explorer_ship_instances, Vec::new());
+		renderer.set_instances(game.assets.cruiser_ship_instances, Vec::new());
+		renderer.set_instances(game.assets.mothership_instances, Vec::new());
 	}
 
 	pub fn get_camera(&self) -> Camera {

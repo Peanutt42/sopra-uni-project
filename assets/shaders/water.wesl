@@ -25,12 +25,12 @@ struct Time {
 @group(2) @binding(0)
 var<uniform> time: Time;
 
-const WAVE_AMPLITUDE_X: f32 = 0.3;
-const WAVE_AMPLITUDE_Z: f32 = 0.2;
-const WAVE_FREQUENCY_X: f32 = 0.35;
-const WAVE_FREQUENCY_Z: f32 = 0.45;
-const WAVE_SPEED_X: f32 = 1.2;
-const WAVE_SPEED_Z: f32 = 0.9;
+const WAVE_AMPLITUDE_X: f32 = 0.5;
+const WAVE_AMPLITUDE_Z: f32 = 0.3;
+const WAVE_FREQUENCY_X: f32 = 0.7;
+const WAVE_FREQUENCY_Z: f32 = 1.0;
+const WAVE_SPEED_X: f32 = 1.4;
+const WAVE_SPEED_Z: f32 = 1.0;
 
 fn wave_height(position: vec2<f32>, elapsed: f32) -> f32 {
 	let wave_x = sin(position.x * WAVE_FREQUENCY_X + elapsed * WAVE_SPEED_X);
@@ -82,9 +82,10 @@ fn fs_main(input: VertexOutput) -> @location(0) vec4<f32> {
 	let height_mix = clamp(input.wave_height * 1.25 + 0.5, 0.0, 1.0);
 	let water_color = mix(deep_color, shallow_color, height_mix);
 
-	var color = water_color * (0.35 + diffuse * 0.65);
+	// light.color is the global storm/flash intensity controlled by GameScreen.
+	var color = water_color * (0.08 + diffuse * 0.92) * light.color;
 	color += light.color * specular * 0.7;
-	color += vec3<f32>(0.12, 0.25, 0.35) * fresnel * 0.5;
+	color += water_color * fresnel * 0.15 * light.color;
 
 	// HDR tonemapping
 	color = color / (color + vec3<f32>(1.0));
